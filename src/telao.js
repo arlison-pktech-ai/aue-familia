@@ -1,5 +1,6 @@
 import './estilo.css';
 import qrcode from 'qrcode-generator';
+import { ilustra } from './ilustra.js';
 import { telao as abreRede, sufixoLocal } from './rede.js';
 import { TEMAS, MOSCA, DESENHOS, QUEM, BARALHOS } from './conteudo.js';
 import { som, fala, festa, paraFesta, somLigado, vozLigada } from './festa.js';
@@ -61,6 +62,17 @@ const conecta = () => {
   rede = abreRede(H.sala, { mensagem: recebe, conexao: ok => { noAr = ok; topo(); if (ok) publica(); } });
 };
 setInterval(publica, 4000);
+// Telão esquecido aberto: quando sai versão nova, recarrega sozinho (só no menu e fora da tela cheia, que o navegador desfaria).
+const confereVersao = async () => {
+  if (H.G || document.hidden || document.fullscreenElement || document.querySelector('dialog[open]')) return;
+  const nome = /assets\/telao-[\w-]+\.js/, minha = [...document.scripts].map(x => x.src.match(nome)?.[0]).find(Boolean);
+  try {
+    const nova = (await (await fetch(location.pathname, { cache: 'no-store' })).text()).match(nome)?.[0];
+    if (minha && nova && nova !== minha && !H.G) location.reload();
+  } catch { /* sem internet: tenta depois */ }
+};
+setInterval(confereVersao, 300000);
+document.addEventListener('visibilitychange', confereVersao);
 
 function recebe(m) {
   const id = String(m.id || '');
@@ -635,7 +647,7 @@ const inicio = () => {
   const l = ordem(), t = H.menu === 'temas';
   const jogosHtml = t
     ? `<div class="tit"><h2>Escolha o tema</h2><button class="leve" data-a="qtd">${H.qtd} perguntas</button><button class="leve" data-a="sair">Voltar</button></div><div class="grade">${temas().map((x, i) => `<button class="jogo k${i % 5}" data-a="${x.id}"><i>${ic(x.e)}</i><b>${esc(x.nome)}</b><small>${x.q.length + x.v.length} ${x.q.length + x.v.length === 1 ? 'pergunta' : 'perguntas'}</small></button>`).join('')}</div>${H.minhas.length ? '' : '<p class="dica">Dica: em Ajustes, dá para criar perguntas sobre a própria família.</p>'}`
-    : `<div class="grade">${MENU.map(([id, e, n, d], i) => `<button class="jogo k${i % 5}" data-a="${id}"><i>${ic(e)}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
+    : `<div class="grade">${MENU.map(([id, e, n, d], i) => `<button class="jogo k${i % 5}" data-a="${id}"><i>${ilustra(id)}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
   return `<div class="inicio"><section class="entrar"><h2>Aponte a câmera e entre</h2><div class="qr">${qr(link())}</div><p>ou abra <b>${esc(location.host)}</b><br>e digite a sala</p><p class="codigo">${H.sala}</p></section>
     <section class="menu">${jogosHtml}</section>
     <section class="rank"><h2>Ranking</h2><ol>${l.map(p => `<li class="${p.x && lugar(p) === 1 ? 'um' : ''} ${vivo(p) ? '' : 'fora'}"><span class="pos">${p.x ? lugar(p) + 'º' : '·'}</span>${pessoa(p)}<b>${fmt(p.x)}</b></li>`).join('') || '<li class="vazio">Quem entrar aparece aqui.</li>'}</ol></section></div>`;
