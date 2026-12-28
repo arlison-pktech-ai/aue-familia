@@ -1,0 +1,236 @@
+import './estilo.css';
+import { celular as abreRede } from './rede.js';
+import {
+  $, esc, fmt, novoId, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, sorteia,
+  cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro,
+} from './comum.js';
+
+const URLP = new URLSearchParams(location.search);
+// ?eu=2 separa jogadores em abas do mesmo navegador, só para testes
+const CHAVE = 'aue-celular' + (URLP.get('eu') || '');
+const P = carrega(CHAVE, { id: '', n: '', e: '', sala: '', marcas: null, bilhete: null });
+P.id ||= novoId();
+P.e ||= sorteia(AVATARES);
+const salva = () => guarda(CHAVE, P);
+salva();
+const EU = publico(P.id);
+const limpa = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+const sala = limpa(URLP.get('s'));
+
+let S = null, fim = 0, rede, pedindo = 0, ultimo = 0, resp = {};
+const eu = () => S?.pl.find(p => p.i === EU);
+const nome = i => S.pl.find(p => p.i === i)?.n || '';
+const lugar = () => 1 + S.pl.filter(p => p.x > eu().x).length;
+const vibra = p => { try { navigator.vibrate?.(p); } catch { /* sem vibração */ } };
+const aviso = t => { const m = $('msg'); if (m) m.textContent = t; };
+
+// ---------- entrada
+const abertura = () => `<section class="capa"><h1 class="logo">Auê</h1><p class="sub">O show de jogos da família</p></section>
+  <form class="cartao" id="fs"><h2>Entrar numa sala</h2><label>Código que está no telão<input id="cod" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" class="cod" placeholder="ABCD"></label><button>Entrar</button></form>
+  <div class="cartao"><h2>Vai mostrar na TV?</h2><p>Abra o telão no computador ligado à TV ou ao projetor. A família entra pelo QR code.</p><a class="botao leve" href="/telao">Abrir o telão</a></div>`;
+const ficha = () => `<section class="capa"><h1 class="logo">Auê</h1><p class="sub">Família ${esc(S.fam)} · sala ${sala}</p></section>
+  <form class="cartao" id="fn"><label>Seu nome<input id="nome" maxlength="16" autocomplete="off" value="${esc(P.n)}"></label><fieldset><legend>Escolha seu bicho</legend><div class="avs">${AVATARES.map(a => `<button type="button" data-av="${a}" aria-pressed="${a === P.e}">${a}</button>`).join('')}</div></fieldset><button>Entrar no jogo</button></form>`;
+const espera = (t, extra = '') => `<div class="cartao centro"><h2>${esc(t)}</h2>${extra}</div>`;
+
+// ---------- telas de cada jogo. Só "html" recria a página; "depois" atualiza o que muda sem perder o que a pessoa digitou.
+const placar = () => `<ol class="rk">${[...S.pl].sort((a, b) => b.x - a.x).map(p => `<li class="${p.i === EU ? 'eu' : ''}"><span class="av">${p.e}</span><span class="nm">${esc(p.n)}</span><b>${fmt(p.x)}</b></li>`).join('')}</ol>`;
+const nova = k => { if (resp.k !== k) resp = { k }; };
+const telas = {
+  espera: { html: () => `<div class="cartao"><div class="oi"><span class="av">${eu().e}</span><div><h2>Oi, ${esc(eu().n)}!</h2><p>${eu().x ? `${lugar()}º lugar, com ${fmt(eu().x)} pontos` : 'Você está no jogo. Fique de olho no telão.'}</p></div></div>${placar()}</div>` },
+
+  quiz: {
+    html(g) {
+      if (S.pausa) return espera('Jogo pausado', '<p>Já vai voltar!</p>');
+      if (g.ph === 'c') return espera(`${g.e} ${g.tema}`, `<p>${g.dobro ? 'Valendo em dobro!' : 'Prepare o dedo!'}</p><b id="tm" class="gigante"></b>`);
+      if (g.ph === 'fim') return espera(`Você fez ${fmt(g.tot[EU] || 0)} pontos na rodada`, placar());
+      nova(g.k);
+      const m = resp.o ?? g.dn[EU], a = g.ph === 'a', foi = m != null;
+      return `<div class="cartao"><p class="fio">Pergunta ${g.i + 1} de ${g.n}</p>${a ? '' : '<div class="trilho"><i id="bar"></i></div>'}<h2>${esc(g.t)}</h2>
+        <div class="ops ${foi || a ? 'fim' : ''}">${g.o.map((x, i) => `<button class="op o${i} ${m === i ? 'minha' : ''} ${a && i === g.c ? 'ok' : ''}" data-o="${i}" ${foi || a ? 'disabled' : ''}><b>${LETRAS[i]}</b><span>${esc(x)}</span></button>`).join('')}</div>
+        <p class="msg ${a && g.gn[EU] ? 'bom' : ''}" aria-live="polite">${a ? (!foi ? 'O tempo acabou!' : g.gn[EU] ? `Acertou! +${fmt(g.gn[EU])}${g.seg[EU] > 1 ? ` · ${g.seg[EU]} seguidas 🔥` : ''}` : 'Não foi dessa vez.') : foi ? 'Resposta enviada! Olhe o telão.' : ''}</p></div>`;
+    },
+    muda(g, a) { if (g.ph === 'a' && a?.ph !== 'a') vibra(g.gn[EU] ? [60, 40, 60] : 200); if (g.ph === 'q' && a?.k !== g.k) vibra(40); },
+    clica(g, d) { if (d.o == null || resp.o != null || g.ph !== 'q') return; resp.o = +d.o; vibra(20); rede.envia({ t: 'ans', id: P.id, k: g.k, o: resp.o }); pinta(); },
+  },
+
+  bingo: {
+    html(g) {
+      const n = eu().sd * 1000 + g.k;
+      if (P.marcas?.c !== n) { P.marcas = { c: n, m: [] }; salva(); }
+      const m = P.marcas.m, at = g.n.at(-1);
+      return `<div class="cartao bingo"><p class="fio">Vale ${VALE[g.vale]}${g.brinde ? ` · brinde: ${esc(g.brinde)}` : ''}</p>
+        <div class="saiu"><div class="bola ${at ? 'c' + Math.floor((at - 1) / 15) : ''}">${pedra(at)}</div><p>${g.n.length ? `Antes: ${g.n.slice(-5, -1).reverse().join(', ') || '–'}` : 'Cartela pronta. Boa sorte!'}</p></div>
+        <div class="cartela">${cabecaBingo}${cartela(n).map(x => (x ? `<button data-n="${x}" class="${m.includes(x) ? 'on' : ''}" aria-pressed="${m.includes(x)}">${x}</button>` : '<span class="on">★</span>')).join('')}</div>
+        <button class="grita" data-g="1" ${g.w.includes(EU) || g.fim ? 'disabled' : ''}>BINGO!</button><p class="msg" id="msg" aria-live="polite"></p></div>`;
+    },
+    depois(g) { aviso(g.cl || (g.n.length ? 'Toque nos números que saíram.' : '')); },
+    clica(g, d) {
+      if (d.n) { const m = P.marcas.m, n = +d.n; P.marcas.m = m.includes(n) ? m.filter(x => x !== n) : [...m, n]; salva(); vibra(15); pinta(); }
+      if (d.g) {
+        const c = cartela(eu().sd * 1000 + g.k), f = faltam(c, P.marcas.m, g.vale);
+        if (f) return aviso(`Na sua cartela ${f === 1 ? 'ainda falta marcar 1 número' : `ainda faltam ${f} números`}.`);
+        aviso('Conferindo…'); rede.envia({ t: 'bingo', id: P.id, k: g.k });
+      }
+    },
+  },
+
+  desenho: {
+    html(g) {
+      if (g.a !== EU) {
+        if (g.ph === 'w') return espera(`${nome(g.a)} vai desenhar`, '<p>Prepare-se para adivinhar!</p>');
+        if (g.ph === 'f') return espera(g.ms);
+        return `<div class="cartao"><h2>O que ${esc(nome(g.a))} está desenhando?</h2><b id="tm" class="cont"></b><form id="fg"><input id="gue" maxlength="40" autocomplete="off" aria-label="Seu palpite" placeholder="Seu palpite"><button>Enviar palpite</button></form><p class="msg" id="msg" aria-live="polite"></p></div>`;
+      }
+      if (g.ph === 'w') return `<div class="cartao"><h2>Sua vez! Escolha o que desenhar</h2><p>Só você está vendo. O tempo começa quando você tocar.</p><div class="esc">${g.op.map(w => `<button data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div></div>`;
+      if (g.ph === 'f') return espera(g.ms);
+      return `<div class="cartao des"><p class="fio"><b>${esc(resp.w || 'Desenhe!')}</b><b id="tm"></b></p><canvas id="cv" aria-label="Quadro para desenhar"></canvas><div class="cores">${CORES.map((c, i) => `<button data-c="${c[1]}" style="--c:${c[1]}" aria-label="${c[0]}" aria-pressed="${i === 0}">${i === 7 ? '🧽' : ''}</button>`).join('')}</div><div class="linha"><button class="leve" data-u="u">Desfazer</button><button class="leve" data-u="l">Limpar</button></div></div>`;
+    },
+    muda(g, a) { if (g.k !== a?.k) { if (resp.k !== g.k) { resp = { k: g.k }; tr = []; cor = CORES[0][1]; } if (g.a === EU) vibra([80, 50, 80]); } },
+    depois(g) {
+      const cv = $('cv');
+      if (cv && !cv._ok) prepara(cv, g);
+      const u = g.gs.filter(x => x.i === EU).at(-1);
+      if (g.a !== EU && g.ph === 'r') aviso(u ? `“${u.g}” não é. Tente de novo!` : '');
+    },
+    clica(g, d, b) {
+      if (d.w && !resp.w) { resp.w = d.w; rede.envia({ t: 'word', id: P.id, k: g.k, w: d.w }); $('app').querySelectorAll('.esc button').forEach(x => { x.disabled = true; }); }
+      if (d.c) { cor = d.c; for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); }
+      if (d.u) { if (d.u === 'u') tr.pop(); else tr = []; buf.push({ a: d.u }); pn.pinta(); }
+    },
+  },
+
+  loteria: {
+    html(g) {
+      if (P.bilhete?.k !== g.k) { P.bilhete = { k: g.k, n: [], ok: false }; salva(); }
+      const T = P.bilhete, foi = g.dn.includes(EU), h = T.n.filter(n => g.n.includes(n)).length, ac = `${h} ${h === 1 ? 'acerto' : 'acertos'}`;
+      const nums = `<div class="nb">${T.n.map(n => `<i class="${g.n.includes(n) ? 'on' : ''}">${n}</i>`).join('')}</div>`;
+      if (g.ph === 'e') {
+        return T.ok ? `<div class="cartao centro"><h2>Aposta feita. Boa sorte!</h2>${nums}<button class="leve" data-l="muda">Mudar números</button></div>`
+          : `<div class="cartao"><h2>Escolha ${LOT_N} números</h2><p>Você marcou ${T.n.length}.${g.brinde ? ` Brinde: ${esc(g.brinde)}.` : ''}</p><div class="volante">${Array.from({ length: LOT_MAX }, (_, i) => `<button data-n="${i + 1}" class="${T.n.includes(i + 1) ? 'on' : ''}" aria-pressed="${T.n.includes(i + 1)}">${i + 1}</button>`).join('')}</div><button data-l="manda" ${T.n.length === LOT_N ? '' : 'disabled'}>Apostar</button><button class="leve" data-l="sorte">Surpresinha</button></div>`;
+      }
+      if (!foi) return espera('O sorteio começou sem a sua aposta', '<p>Entre na próxima!</p>');
+      if (g.ph === 's') return espera(`Você tem ${ac}`, nums + `<p>Saíram: ${g.n.join(', ') || '…'}</p>`);
+      return espera(g.w.includes(EU) ? `Você ganhou! +2.000${g.brinde ? ` e ${g.brinde}` : ''}` : `Você fez ${ac}. Não foi desta vez.`, nums);
+    },
+    muda(g, a) { if (g.ph === 'f' && a?.ph === 's' && g.w.includes(EU)) vibra([100, 50, 100, 50, 200]); },
+    clica(g, d) {
+      const T = P.bilhete;
+      if (d.n && !T.ok) { const n = +d.n; T.n = T.n.includes(n) ? T.n.filter(x => x !== n) : T.n.length < LOT_N ? [...T.n, n].sort((a, b) => a - b) : T.n; }
+      if (d.l === 'sorte') T.n = surpresinha();
+      if (d.l === 'muda') T.ok = false;
+      if (d.l === 'manda') { T.ok = true; rede.envia({ t: 'lot', id: P.id, k: g.k, n: T.n }); }
+      salva(); pinta();
+    },
+  },
+
+  quem: {
+    html(g) {
+      nova(g.k);
+      const v = resp.v, foi = v || g.dn.includes(EU);
+      if (g.ph === 'a') { const n = g.w.map(nome).filter(Boolean).join(' e '); return espera(n ? `A família escolheu: ${n}!` : 'Votos divididos, ninguém pontuou.', g.gn.includes(EU) ? '<p class="msg bom">Você votou com a maioria: +500</p>' : ''); }
+      return `<div class="cartao"><h2>${esc(g.t)}</h2><p>${foi ? 'Voto enviado! Olhe o telão.' : 'Vote em quem a maioria vai votar.'}</p><div class="gente2">${S.pl.map(p => `<button data-v="${p.i}" class="${v === p.i ? 'on' : ''}" ${foi ? 'disabled' : ''}><span class="av">${p.e}</span>${esc(p.n)}</button>`).join('')}</div></div>`;
+    },
+    clica(g, d) { if (!d.v || resp.v) return; resp.v = d.v; vibra(20); rede.envia({ t: 'vot', id: P.id, k: g.k, o: d.v }); pinta(); },
+  },
+
+  mosca: {
+    html(g) {
+      nova(g.k);
+      if (g.ph === 'a') return espera(`A resposta é ${g.v}`, `<p>${g.an[EU] != null ? `Seu chute: ${g.an[EU]}` : 'Você não chutou.'}</p>${g.gn[EU] ? `<p class="msg bom">${g.an[EU] === g.v ? 'Na mosca! ' : ''}+${fmt(g.gn[EU])}</p>` : ''}`);
+      return `<div class="cartao"><h2>${esc(g.t)}</h2><b id="tm" class="cont"></b><form id="fm"><input id="num" inputmode="numeric" pattern="[0-9.]*" maxlength="10" autocomplete="off" aria-label="Seu chute" placeholder="Só o número" class="cod"><button>Mandar chute</button></form><p class="msg" id="msg" aria-live="polite"></p></div>`;
+    },
+    depois(g) { if (g.ph === 'q') aviso(resp.n != null ? `Seu chute: ${resp.n}. Dá para trocar até o tempo acabar.` : ''); },
+  },
+
+  podio: { html: g => espera(!g.feito ? 'Olhe o telão!' : lugar() < 4 ? 'Você está no pódio!' : 'Valeu por jogar!', g.feito ? `<b class="gigante">${lugar()}º</b><p>${fmt(eu().x)} pontos</p>` : '') },
+  virada: { html: g => espera(g.foi ? `Feliz Ano Novo, família ${S.fam}!` : `Falta pouco para ${g.ano}`, `<b id="vt" class="gigante">${g.foi ? g.ano : ''}</b>`), muda(g, a) { if (g.foi && a && !a.foi) vibra([200, 100, 200, 100, 400]); } },
+};
+
+// ---------- quadro de desenho
+let tr = [], cor = CORES[0][1], buf = [], pn;
+function prepara(cv, g) {
+  cv._ok = 1; pn = quadro(cv, () => tr);
+  let t = null;
+  const em = e => { const b = cv.getBoundingClientRect(); return [+((e.clientX - b.left) / b.width).toFixed(3), +((e.clientY - b.top) / b.height).toFixed(3)]; };
+  cv.onpointerdown = e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); t = { c: cor, w: cor === '#ffffff' ? 0.07 : 0.018, p: [em(e)] }; tr.push(t); buf.push({ a: 'n', c: t.c, w: t.w, p: [t.p[0]] }); pn.seg(t, 0); };
+  cv.onpointermove = e => { if (!t) return; const p = em(e); t.p.push(p); const b = buf.at(-1); if (b?.p) b.p.push(p); else buf.push({ a: 'p', p: [p] }); pn.seg(t, t.p.length - 1); };
+  cv.onpointerup = cv.onpointercancel = () => { t = null; };
+  new ResizeObserver(() => cv.isConnected && pn.pinta()).observe(cv);
+}
+setInterval(() => { if (buf.length && S?.g) { rede.envia({ t: 'dr', id: P.id, k: S.g.k, b: buf }); buf = []; } }, 200);
+
+// ---------- pintura
+let antes = null;
+function pinta() {
+  document.body.classList.toggle('dentro', !!eu());
+  if (!sala) { poe($('app'), abertura()); return; }
+  if (!S) { poe($('app'), espera(`Procurando a sala ${sala}…`, '<p id="msg"></p><a class="botao leve" href="/">Digitar outro código</a>')); return; }
+  const u = eu();
+  poe($('cab'), u ? `<span class="logo">Auê</span><span class="quem">${u.e} ${esc(u.n)}</span><b>${fmt(u.x)}</b>` : '');
+  $('rea').hidden = !u;
+  const manda = u && S.ctl === EU && S.ac.length;
+  $('ctl').hidden = !manda;
+  if (manda) poe($('ctl'), `<details open><summary>🎛️ Você está no controle</summary><div>${S.ac.map(([id, l, p]) => `<button class="${p ? '' : 'leve'}" data-cmd="${esc(id)}">${esc(l)}</button>`).join('')}</div></details>`);
+  if (!u) { poe($('app'), Date.now() - pedindo < 4000 ? espera('Entrando no jogo…') : ficha()); return; }
+  const t = telas[S.m];
+  if (!t) return;
+  const g = S.g;
+  if (antes?.g !== g) { t.muda?.(g, antes?.m === S.m ? antes.g : null); antes = S; }
+  poe($('app'), t.html(g));
+  t.depois?.(g);
+  relogios();
+}
+function relogios() {
+  if (!S || S.pausa) return;
+  const l = Math.max(0, fim - Date.now()), s = Math.ceil(l / 1000), tm = $('tm'), b = $('bar'), v = $('vt');
+  if (tm) tm.textContent = S.m === 'desenho' ? relogio(s) : s;
+  if (b) b.style.width = l / 200 + '%';
+  if (v && S.g && !S.g.foi) v.textContent = s <= 10 ? s : falta(s);
+}
+setInterval(relogios, 100);
+
+// ---------- toques
+let ultRea = 0;
+$('rea').innerHTML = REACOES.map(e => `<button data-re="${e}" aria-label="Reagir ${e}">${e}</button>`).join('');
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  const d = b.dataset;
+  if (d.re) { if (Date.now() - ultRea < 600) return; ultRea = Date.now(); vibra(10); b.classList.remove('pula'); void b.offsetWidth; b.classList.add('pula'); return void rede.envia({ t: 're', id: P.id, e: d.re }); }
+  if (d.cmd) { vibra(15); return void rede.envia({ t: 'cmd', id: P.id, c: d.cmd }); }
+  if (d.av) { P.e = d.av; salva(); for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); return; }
+  if (S?.g && eu()) telas[S.m]?.clica?.(S.g, d, b);
+});
+document.addEventListener('input', e => { if (e.target.id === 'nome') P.n = e.target.value; });
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target.id;
+  if (f === 'fs') { const c = limpa($('cod').value); if (c.length === 4) location.href = `/?s=${c}`; else $('cod').focus(); }
+  if (f === 'fn') { P.n = $('nome').value.trim(); if (!P.n) return $('nome').focus(); salva(); pedindo = Date.now(); rede.envia({ t: 'join', id: P.id, n: P.n, e: P.e }); setTimeout(pinta, 4100); navigator.wakeLock?.request('screen').catch(() => {}); pinta(); }
+  if (f === 'fg') { const g = $('gue').value.trim(); if (!g) return; $('gue').value = ''; aviso('Enviado…'); rede.envia({ t: 'gue', id: P.id, k: S.g.k, g }); }
+  if (f === 'fm') { const v = $('num').value.replace(/\D/g, ''); if (!v) return $('num').focus(); resp.n = +v; $('num').blur(); rede.envia({ t: 'num', id: P.id, k: S.g.k, n: +v }); pinta(); }
+});
+
+// ---------- conexão
+pinta();
+if (sala) {
+  const semTelao = () => { $('rede').hidden = false; $('rede').textContent = 'O telão parou de responder. Aguarde…'; };
+  let caiu = false;
+  rede = abreRede(sala, {
+    estado: s => {
+      if (!s?.pl) return;
+      S = s; fim = Date.now() + (s.left || 0); ultimo = Date.now();
+      if (!caiu) $('rede').hidden = true;
+      pinta();
+    },
+    conexao: ok => { caiu = !ok; $('rede').hidden = ok; $('rede').textContent = 'Sem conexão. Tentando de novo…'; if (ok) oi(); },
+  });
+  const oi = () => rede.envia({ t: 'oi', id: P.id });
+  setInterval(() => { if (!document.hidden) oi(); }, 10000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { oi(); if (eu()) navigator.wakeLock?.request('screen').catch(() => {}); } });
+  setInterval(() => {
+    if (caiu || document.hidden) return;
+    if (ultimo && Date.now() - ultimo > 13000) semTelao();
+    if (!ultimo && performance.now() > 9000) aviso('Não encontrei essa sala. Confira o código e se o telão está aberto.');
+  }, 2000);
+}

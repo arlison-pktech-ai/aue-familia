@@ -1,0 +1,84 @@
+export const $ = id => document.getElementById(id);
+export const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
+export const fmt = n => n.toLocaleString('pt-BR');
+export const sorteia = l => l[Math.floor(Math.random() * l.length)];
+export const embaralha = l => {
+  const a = [...l];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+export const novoId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, '0')).join('');
+export const lista = n => (n.length > 4 ? `${n.length} pessoas` : n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n.at(-1)}` : n[0] || '');
+export const guarda = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem espaço ou modo privado */ } };
+export const carrega = (k, d) => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return d; } };
+/** Só mexe na página quando o conteúdo muda, para não repetir animações nem perder toques. */
+export const poe = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
+
+/** Id público do jogador: o secreto só vai do celular para o telão. */
+export const publico = id => {
+  let a = 0x811c9dc5, b = 0x9e3779b9;
+  for (const c of id) { a = Math.imul(a ^ c.charCodeAt(), 16777619); b = Math.imul(b ^ c.charCodeAt(), 2246822519); b ^= b >>> 13; }
+  return 'p' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+};
+
+export const AVATARES = ['🦜', '🐆', '🦥', '🐊', '🐬', '🦋', '🐢', '🐒', '🦩', '🐝', '🍍', '🥥', '🌵', '🌶️', '🥁', '🎸', '⚽', '🛶', '👑', '🎩', '🤠', '😎', '🤖', '👻'];
+export const REACOES = ['😂', '👏', '❤️', '😱', '🔥'];
+export const LETRAS = 'ABCD';
+export const relogio = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+export const falta = s => {
+  const z = n => String(n).padStart(2, '0'), d = Math.floor(s / 86400);
+  return `${d ? d + 'd ' : ''}${z(Math.floor(s / 3600) % 24)}:${z(Math.floor(s / 60) % 60)}:${z(s % 60)}`;
+};
+
+// ---------- bingo de 75 pedras: o número da cartela gera sempre a mesma cartela
+export const BINGO = 'BINGO';
+export const cartela = n => {
+  let a = Math.imul(n, 2654435761) >>> 0;
+  const rnd = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const cols = [0, 1, 2, 3, 4].map(c => {
+    const p = Array.from({ length: 15 }, (_, i) => c * 15 + i + 1);
+    for (let i = 14; i; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+    return p.slice(0, 5);
+  });
+  return Array.from({ length: 25 }, (_, i) => (i === 12 ? 0 : cols[i % 5][Math.floor(i / 5)]));
+};
+const cinco = [0, 1, 2, 3, 4];
+const LINHAS = cinco.flatMap(k => [cinco.map(i => k * 5 + i), cinco.map(i => i * 5 + k)]).concat([[0, 6, 12, 18, 24], [4, 8, 12, 16, 20]]);
+export const FECHA = { l: LINHAS, q: [[0, 4, 20, 24]], c: [[...Array(25).keys()]] };
+export const VALE = { l: 'uma linha', q: 'quatro cantos', c: 'cartela cheia' };
+/** Quantos números faltam para fechar. 0 = bingo. */
+export const faltam = (c, sorteadas, vale) => Math.min(...FECHA[vale].map(w => w.filter(i => c[i] && !sorteadas.includes(c[i])).length));
+export const pedra = n => (n ? `<small>${BINGO[Math.floor((n - 1) / 15)]}</small>${n}` : '–');
+export const cabecaBingo = [...BINGO].map((x, i) => `<b class="c${i}">${x}</b>`).join('');
+
+// ---------- loteria
+export const LOT_N = 6, LOT_MAX = 30;
+export const surpresinha = () => embaralha(Array.from({ length: LOT_MAX }, (_, i) => i + 1)).slice(0, LOT_N).sort((a, b) => a - b);
+
+// ---------- desenho: pontos de 0 a 1, para caber em qualquer tela
+export const CORES = [['Preto', '#1a1b2e'], ['Vermelho', '#d3202f'], ['Verde', '#16833b'], ['Amarelo', '#f5b400'], ['Azul', '#1c62c4'], ['Marrom', '#7a4a21'], ['Rosa', '#f08fa6'], ['Borracha', '#ffffff']];
+export const quadro = (cv, tracos) => {
+  const cx = cv.getContext('2d');
+  const seg = (k, i) => {
+    const a = k.p[Math.max(0, i - 1)], b = k.p[i], S = cv.clientWidth;
+    cx.strokeStyle = k.c; cx.lineWidth = k.w * S; cx.lineCap = 'round';
+    cx.beginPath(); cx.moveTo(a[0] * S, a[1] * S); cx.lineTo(b[0] * S, b[1] * S); cx.stroke();
+  };
+  const pinta = () => {
+    const d = devicePixelRatio || 1;
+    cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; cx.scale(d, d);
+    for (const k of tracos()) k.p.forEach((_, i) => seg(k, i));
+  };
+  return { seg, pinta };
+};
+
+// ---------- palpites do desenho
+const LIGA = new Set(['de', 'do', 'da', 'dos', 'das', 'no', 'na', 'o', 'a', 'os', 'as', 'um', 'uma', 'e', 'para', 'com']);
+const palavras = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(p => p && !LIGA.has(p));
+const igual = (a, b) => a === b || a === b + 's' || b === a + 's';
+/** Aceita sem acento, no plural e, em frases de 3 palavras ou mais, com uma palavra faltando. */
+export const acertou = (palpite, certa) => {
+  const p = palavras(palpite), c = palavras(certa);
+  const n = c.filter(x => p.some(y => igual(x, y))).length;
+  return c.length > 0 && n >= (c.length > 2 ? c.length - 1 : c.length);
+};
