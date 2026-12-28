@@ -1,24 +1,29 @@
 import './estilo.css';
+import './telao.css';
 import qrcode from 'qrcode-generator';
 import { telao as abreRede, sufixoLocal } from './rede.js';
 import { TEMAS, MOSCA, DESENHOS, QUEM, BARALHOS, CATEGORIAS } from './conteudo.js';
-import { som, fala, festa, paraFesta, somLigado, vozLigada } from './festa.js';
+import { som, fala, festa, estoura, paraFesta, musica, somLigado, vozLigada, musicaVale } from './festa.js';
+import { calmo, pintaPalco, agita, enfeita, bate, conta } from './cena.js';
 import {
   $, esc, fmt, sorteia, embaralha, novoId, lista, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, emCasas,
-  BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou, cifra, TIMES, ic, medalha, marca, NOME, proximaVirada, APOSTAS, valorAposta, sinal, LETRAS_STOP, chaveStop, valeStop,
+  BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou, cifra, TIMES, ic, medalha, tom, estouro, COR, corDoPalco, marca, letreiro, NOME, proximaVirada, APOSTAS, valorAposta, sinal, LETRAS_STOP, chaveStop, valeStop,
 } from './comum.js';
 
 // O telão é quem manda: guarda jogadores e pontos, aplica as regras e publica o estado para os celulares.
 const novaSala = () => Array.from({ length: 4 }, () => sorteia([...'ABCDEFGHJKLMNPRSTUVXZ'])).join('');
 const H = carrega('aue-telao', {
   sala: novaSala(), festa: '', pl: [], sd: 0, ctl: '', log: [], usadas: {}, minhas: [], bk: 0, dn: -1, G: null,
-  menu: '', qtd: 8, prova: {}, brinde: '', som: true, voz: true, ritmo: 8,
+  menu: '', qtd: 8, prova: {}, brinde: '', som: true, voz: true, mus: true, ritmo: 8,
 });
 // antes havia um campo só para a família: vira o nome único
 if (H.fam) { H.festa ||= /^fam[ií]lia\b/i.test(H.fam) ? H.fam : `Família ${H.fam}`; }
 delete H.fam;
 const nossoTema = () => H.festa || 'Nossa família';
-const DUR = { c: 4000, b: 20000, d: 2600, q: 20000, vf: 12000, a: 4500, r: 5500 };
+// c: abertura do tema · b: apostas · d: vale em dobro · p: só a pergunta · q: respostas · s: suspense · a: acerto · r: ranking
+const DUR = { c: 5400, b: 20000, d: 3000, q: 20000, vf: 12000, s: 1350, a: 5200, r: 6500 };
+/** Tema de cada pergunta, para o "Tudo misturado" trocar de cor e de selo a cada uma. */
+const TEMA_DE = new Map(TEMAS.flatMap(t => [...t.q, ...t.v].map(q => [q, t])));
 const vistoEm = new Map();
 const vivo = p => p.bot || Date.now() - (vistoEm.get(p.p) || 0) < 26000;
 const acha = pid => H.pl.find(p => p.p === pid);
@@ -44,7 +49,7 @@ const inedito = (chave, total, n = 1) => {
 const resta = G => (G?.pa ?? Math.max(0, (G?.end || 0) - Date.now()));
 const fase = (ph, ms) => { H.G.ph = ph; H.G.end = Date.now() + ms; };
 let ultimoAviso;
-const avisa = t => { $('aviso').textContent = t; clearTimeout(ultimoAviso); ultimoAviso = setTimeout(() => { $('aviso').textContent = ''; }, 6000); };
+const avisa = (t, e = '') => { const a = $('aviso'); a.innerHTML = (e && medalha(e)) + esc(t); a.style.animation = 'none'; void a.offsetWidth; a.style.animation = ''; clearTimeout(ultimoAviso); ultimoAviso = setTimeout(() => { a.innerHTML = ''; }, 5000); };
 
 // ---------- rede
 let rede, noAr = false, marcado = 0;
@@ -78,7 +83,7 @@ function recebe(m) {
     while (H.pl.some(x => x.p !== pid && x.n.toLowerCase() === n.toLowerCase())) n = `${base} ${k++}`;
     const e = AVATARES.includes(m.e) ? m.e : AVATARES[0];
     if (p) Object.assign(p, { n, e });
-    else { H.pl.push({ p: pid, s: id, n, e, sd: ++H.sd, x: 0 }); if (H.G?.m === 'mimica') jogos.mimica.acerta(H.G); som.entra(); avisa(`${n} entrou no jogo!`); }
+    else { H.pl.push({ p: pid, s: id, n, e, sd: ++H.sd, x: 0 }); if (H.G?.m === 'mimica') jogos.mimica.acerta(H.G); som.entra(); avisa(`${n} entrou no jogo!`, e); }
     vistoEm.set(pid, Date.now());
     return muda();
   }
@@ -94,16 +99,18 @@ function recebe(m) {
 const voa = (e, n) => {
   if ($('voa').childElementCount > 25) return;
   const d = document.createElement('div');
-  d.className = 're-' + e; d.innerHTML = `${ic(e)}<small>${esc(n)}</small>`; d.style.left = 5 + Math.random() * 85 + '%';
+  d.className = 're-' + e; d.innerHTML = `${ic(e, 'fig')}<small>${esc(n)}</small>`; d.style.left = 5 + Math.random() * 85 + '%';
   d.onanimationend = () => d.remove(); $('voa').append(d); setTimeout(() => d.remove(), 5000);
 };
 
 // ---------- jogos
 const todosJa = f => H.pl.filter(vivo).every(f);
-const barra = '<div class="tempo"><div class="trilho"><i id="bar"></i></div><b id="tm"></b></div>';
-const placarzinho = (g, titulo) => {
-  const l = Object.entries(g).map(([i, v]) => ({ p: acha(i), v })).filter(x => x.p).sort((a, b) => b.v - a.v);
-  return `<h2>${titulo}</h2><ol class="ganhos">${l.slice(0, 8).map(x => `<li>${pessoa(x.p)}<b>+${fmt(x.v)}</b></li>`).join('') || '<li>Ninguém pontuou desta vez.</li>'}</ol>`;
+const anel = '<div class="anel"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="47"/><circle class="tr" cx="60" cy="60" r="47"/><circle id="arco" cx="60" cy="60" r="47" pathLength="1"/></svg><b id="tm"></b></div>';
+const cartaz = (t, c = '') => `<div class="cartaz pergunta ${c}"><div><h2>${esc(t)}</h2></div></div>`;
+/** Quem já respondeu, para as carinhas do rodapé. */
+const prontos = {
+  quiz: G => (G.ph === 'q' ? Object.keys(G.an) : G.ph === 'b' ? Object.keys(G.ap) : null), quem: G => (G.ph === 'q' ? Object.keys(G.an) : null),
+  mosca: G => (G.ph === 'q' ? Object.keys(G.an) : null), loteria: G => (G.ph === 'e' ? Object.keys(G.tk) : null),
 };
 // ---------- pódio da prova: aparece no fim de cada jogo, só com o resultado daquele jogo
 const lugares = l => {
@@ -122,10 +129,11 @@ const jogos = {
     titulo: G => G.tema,
     icone: G => G.e,
     monta(t) {
+      const tema = q => { const x = TEMA_DE.get(q); return x ? { te: x.e, tn: x.nome } : { te: t.e, tn: t.nome }; };
       const vf = t.v || [], nv = Math.min(vf.length, Math.max(Math.round(H.qtd * 0.35), H.qtd - t.q.length)), nq = Math.min(t.q.length, H.qtd - nv);
       const qs = embaralha([
-        ...inedito('q' + t.nome, t.q.length, nq).map(i => { const [p, ...o] = t.q[i], m = embaralha(o); return { t: p, o: m, c: m.indexOf(o[0]) }; }),
-        ...inedito('v' + t.nome, vf.length, nv).map(i => ({ t: vf[i][0], o: ['Verdadeiro', 'Falso'], c: vf[i][1] ? 0 : 1, vf: 1 })),
+        ...inedito('q' + t.nome, t.q.length, nq).map(i => { const [p, ...o] = t.q[i], m = embaralha(o); return { t: p, o: m, c: m.indexOf(o[0]), ...tema(t.q[i]) }; }),
+        ...inedito('v' + t.nome, vf.length, nv).map(i => ({ t: vf[i][0], o: ['Verdadeiro', 'Falso'], c: vf[i][1] ? 0 : 1, vf: 1, ...tema(vf[i]) })),
       ]);
       // a cada quatro perguntas, uma surpresa em dobro no meio; a última é a da aposta
       if (qs.length > 2) { for (const i of embaralha([...Array(qs.length - 1).keys()].slice(1)).slice(0, Math.floor(qs.length / 4))) qs[i].x2 = 1; qs.at(-1).ap = 1; }
@@ -138,15 +146,17 @@ const jogos = {
       if (a === 'encerra') { G.pa = null; this.fim(G); }
     },
     ordem: G => H.pl.map(p => p.p).sort((a, b) => (G.tot[b] || 0) - (G.tot[a] || 0) || acha(a).sd - acha(b).sd),
-    pergunta(G) { G.dur = G.qs[G.i].vf ? DUR.vf : DUR.q; fase('q', G.dur); som.larga(); },
-    proxima(G) { G.an = {}; G.gn = {}; G.meia = {}; if (G.qs[G.i].ap) { G.ap = {}; G.dur = DUR.b; fase('b', DUR.b); som.dobro(); } else if (G.qs[G.i].x2) { fase('d', DUR.d); som.dobro(); } else this.pergunta(G); },
+    pergunta(G) { const q = G.qs[G.i]; G.dur = q.vf ? DUR.vf : DUR.q; fase('p', Math.min(5200, 1900 + q.t.length * 27)); som.pergunta(); },
+    proxima(G) { G.an = {}; G.gn = {}; G.meia = {}; if (G.qs[G.i].ap) { G.ap = {}; G.dur = DUR.b; fase('b', DUR.b); som.aposta(); } else if (G.qs[G.i].x2) { fase('d', DUR.d); som.dobro(); } else this.pergunta(G); },
     avanca(G) {
       const q = G.qs[G.i];
       if (G.ph === 'c') return this.proxima(G);
       if (G.ph === 'd') return this.pergunta(G);
       // quem não escolheu aposta um quarto
       if (G.ph === 'b') { for (const p of H.pl) G.ap[p.p] ??= 1; return this.pergunta(G); }
-      if (G.ph === 'q') {
+      if (G.ph === 'p') { fase('q', G.dur); som.larga(); return; }
+      if (G.ph === 'q') { fase('s', DUR.s); som.rufo(DUR.s / 1000); return; }
+      if (G.ph === 's') {
         G.ant = this.ordem(G);
         for (const p of H.pl) {
           const a = G.an[p.p];
@@ -160,7 +170,7 @@ const jogos = {
           const v = (500 + Math.round(a.l * 50) * 10 + Math.min(3, G.seg[p.p] - 1) * 100) * (q.x2 ? 2 : 1);
           G.gn[p.p] = v; G.tot[p.p] = (G.tot[p.p] || 0) + v; p.x += v;
         }
-        fase('a', DUR.a); som.certo(); return;
+        fase('a', DUR.a); if (Object.values(G.an).some(a => a.o === q.c)) som.certo(); else som.ninguem(); return;
       }
       if (G.ph === 'a') { fase('r', DUR.r); G.ord = this.ordem(G); return; }
       if (G.i < G.qs.length - 1) { G.i++; this.proxima(G); } else this.fim(G);
@@ -182,34 +192,52 @@ const jogos = {
       if (m.t === 'meia' && !q.vf && G.cor[p.p] == null) { G.cor[p.p] = G.i; G.meia[p.p] = embaralha([0, 1, 2, 3].filter(i => i !== q.c)).slice(0, 2); return muda(); }
       if (m.t !== 'ans' || !Number.isInteger(m.o) || !q.o[m.o] || G.meia[p.p]?.includes(m.o)) return;
       G.an[p.p] = { o: m.o, l: Math.min(1, resta(G) / G.dur) };
-      if (todosJa(x => G.an[x.p])) G.end = Math.min(G.end, Date.now() + 700);
+      som.trava(); if (todosJa(x => G.an[x.p])) G.end = Math.min(G.end, Date.now() + 700);
       muda();
     },
-    info: G => (G.ph === 'q' || G.ph === 'a' ? `Pergunta ${G.i + 1} de ${G.qs.length} · ${Object.keys(G.an).length} de ${H.pl.length} responderam` : G.ph === 'b' ? `${Object.keys(G.ap).length} de ${H.pl.length} apostaram` : G.ph === 'r' ? `Pergunta ${G.i + 1} de ${G.qs.length}` : ''),
+    info: G => (G.ph === 'b' ? 'Rodada final' : ''),
+    /** Bolinhas do cabeçalho: uma por pergunta, a última é a da aposta. */
+    passos: G => `<span class="passos-q" role="img" aria-label="Pergunta ${G.i + 1} de ${G.qs.length}">${G.qs.map((q, i) => `<i class="${i < G.i || (i === G.i && G.ph === 'r') ? 'foi' : i === G.i && G.ph !== 'c' ? 'agora' : ''} ${q.ap ? 'fim' : ''}">${q.ap ? ic('aposta') : i === G.i && G.ph !== 'c' && G.ph !== 'r' ? i + 1 : ''}</i>`).join('')}</span>`,
     html(G) {
-      if (G.pa != null) return `<div class="meio">${ic('pausa', 'enorme')}<h2>Jogo pausado</h2><p>Aproveitem para encher o copo.</p></div>`;
-      if (G.ph === 'c') return `<div class="meio">${ic(G.e, 'enorme')}<h2>${esc(G.tema)}</h2><p>${G.qs.length} perguntas. Quem responde mais rápido ganha mais, e acertos seguidos dão bônus.</p><b id="tm" class="gigante"></b></div>`;
-      if (G.ph === 'b') return `<div class="meio">${ic('aposta', 'enorme')}<h2>Rodada final: façam suas apostas</h2><p>Escolham no celular quanto arriscar. Quem acertar a última pergunta ganha o que apostou, quem errar perde.</p><b id="tm" class="gigante"></b></div>`;
-      if (G.ph === 'd') return `<div class="meio dobro">${ic('raio', 'enorme')}<h2>Pergunta-surpresa</h2><b class="gigante">Vale 2x</b></div>`;
+      if (G.pa != null) return `<div class="meio">${estouro(ic('pausa'))}<h2>Jogo pausado</h2><p>Aproveitem para encher o copo.</p></div>`;
+      if (G.ph === 'c') return `<div class="meio abre">${estouro(`<b id="tm"></b>${ic(G.e)}`)}<h2>${esc(G.tema)}</h2><p>${G.qs.length} perguntas. Quem responde mais rápido ganha mais!</p></div>`;
+      if (G.ph === 'b') return `<div class="meio"><h2>Façam suas apostas!</h2><div class="duo">${estouro(ic('aposta'))}<p>Escolham no celular quanto arriscar. Quem acertar a última pergunta ganha o que apostou, quem errar perde.</p>${anel}</div></div>`;
+      if (G.ph === 'd') return `<div class="meio dobro">${ic('raio', 'raio e fig')}${ic('raio', 'raio d fig')}${estouro('Esta vale<strong>2x</strong>pontos!')}</div>`;
       if (G.ph === 'r') return this.ranking(G);
-      const q = G.qs[G.i], a = G.ph === 'a', quem = i => Object.values(G.an).filter(x => x.o === i).length;
-      const certos = Object.values(G.an).filter(x => x.o === q.c).length;
-      const melhor = a && Object.entries(G.gn).sort((x, y) => y[1] - x[1])[0];
-      const letra = i => (a && i === q.c ? ic('certo') : q.vf ? ic(i ? 'errado' : 'certo') : LETRAS[i]);
-      return `<div class="quiz"><h2>${q.x2 || q.vf || q.ap ? `<div class="selos">${q.ap ? `<span class="x2">${ic('aposta')}Valendo a aposta</span>` : ''}${q.x2 ? `<span class="x2">${ic('raio')}Vale 2x</span>` : ''}${q.vf ? '<span class="x2 vf">Verdadeiro ou falso?</span>' : ''}</div>` : ''}${esc(q.t)}</h2>${a ? `<p class="veredito">${q.ap && certos ? `${certos} ${certos === 1 ? 'pessoa ganhou' : 'pessoas ganharam'} a aposta!` : melhor && !q.ap ? `Mais rápido: ${esc(nome(melhor[0]))}, +${fmt(melhor[1])}` : 'Ninguém acertou essa!'}</p>` : barra}
-        <div class="ops ${a ? 'fim' : 'entra'}">${q.o.map((x, i) => `<div class="op ${q.vf ? 'f' : 'o'}${i} ${a && i === q.c ? 'ok' : ''}"><b>${letra(i)}</b><span>${esc(x)}</span>${a ? `<em>${quem(i)}</em>` : ''}</div>`).join('')}</div></div>`;
+      const q = G.qs[G.i], T = q.t.length, longa = q.o.some(o => o.length > 24) ? 'g' : '';
+      // da pergunta até o acerto é a mesma página: o que muda são as classes, para as animações se emendarem
+      return `<div class="quiz" data-k="${G.k}-${G.i}"><div class="cartaz"><p class="selos">${q.tn && q.tn !== G.tema ? `<span class="x2 tema">${ic(q.te)}${esc(q.tn)}</span>` : ''}${q.vf ? '<span class="x2 vf">Verdadeiro ou falso?</span>' : ''}${q.x2 ? `<span class="x2">${ic('raio')}Vale 2x</span>` : ''}${q.ap ? `<span class="x2">${ic('aposta')}Valendo a aposta</span>` : ''}</p><div><h2 class="${T > 95 ? 'g' : T > 58 ? 'm' : ''}">${esc(q.t)}</h2></div><p class="veredito" id="ver" aria-live="polite"></p></div>
+        <div class="ops ${q.vf ? 'vf' : ''}">${q.o.map((x, i) => `<div class="op ${q.vf ? 'f' : 'o'}${i} ${longa}"><b>${q.vf ? ic(i ? 'errado' : 'certo') : LETRAS[i]}</b><span>${esc(x)}</span><em></em></div>`).join('')}${anel}</div></div>`;
+    },
+    depois(G) {
+      const ver = $('ver');
+      if (!ver) return;
+      const q = G.qs[G.i], a = G.ph === 'a', votos = Object.entries(G.an).filter(([i]) => acha(i)), certos = votos.filter(([, x]) => x.o === q.c).length;
+      document.querySelectorAll('.quiz .op').forEach((el, i) => {
+        el.classList.toggle('ok', a && i === q.c); el.classList.toggle('erro', a && i !== q.c);
+        const l = votos.filter(([, x]) => x.o === i).map(([p]) => acha(p));
+        poe(el.lastElementChild, a && l.length ? `${l.slice(0, 4).map(p => medalha(p.e)).join('')}${l.length > 4 ? `<u>+${l.length - 4}</u>` : ''}` : '');
+      });
+      const melhor = a && Object.entries(G.gn).sort((x, y) => y[1] - x[1])[0], m = melhor && acha(melhor[0]);
+      poe(ver, !a ? '' : !certos ? '<span class="nao">Ninguém acertou essa!</span>' : q.ap ? `<span>${ic('aposta')}${certos} ${certos === 1 ? 'pessoa ganhou' : 'pessoas ganharam'} a aposta!</span>` : m ? `<span>${medalha(m.e)}${esc(m.n)} respondeu mais rápido: <b>+${fmt(melhor[1])}</b></span>` : '');
+    },
+    entra(G) {
+      if (G.ph !== 'a') return;
+      const b = document.querySelector('.quiz .op.ok')?.getBoundingClientRect();
+      if (b && Object.values(G.an).some(a => a.o === G.qs[G.i].c)) estoura(b.x + b.width / 2, b.y + b.height / 2, 130);
     },
     ranking(G) {
       const max = Math.max(1, ...Object.values(G.tot)), l = G.ord.filter(acha).slice(0, 8);
-      return `<div class="rkq"><h2>${G.m === 'stop' ? 'Ranking do Stop' : 'Ranking deste quiz'}</h2><ol>${l.map((i, n) => {
-        const antes = G.ant.indexOf(i), d = antes - n, t = G.tot[i] || 0, pos = 1 + G.ord.filter(j => (G.tot[j] || 0) > t).length;
-        return `<li style="--d:${antes < 0 ? 0 : Math.max(-8, Math.min(8, d))};--v:${t / max}" class="${t && pos === 1 ? 'um' : ''}"><span class="pos">${t ? pos + 'º' : '·'}</span>${pessoa(acha(i))}<span class="muda ${d > 0 ? 'sobe' : d < 0 ? 'desce' : ''}">${G.i && d ? `${ic('seta')}${Math.abs(d)}` : ''}</span>${G.seg[i] > 1 ? `<span class="serie">${ic('fogo')}${G.seg[i]}</span>` : ''}<span class="mais ${G.gn[i] < 0 ? 'menos' : ''}">${G.gn[i] ? sinal(G.gn[i]) : ''}</span><b>${fmt(t)}</b></li>`;
+      return `<div class="rkq"><h2>${G.m === 'stop' ? 'Ranking do Stop' : 'Ranking do quiz'}</h2><ol>${l.map((i, n) => {
+        const antes = G.ant.indexOf(i), d = antes - n, t = G.tot[i] || 0, era = Math.max(0, t - (G.gn[i] || 0)), pos = 1 + G.ord.filter(j => (G.tot[j] || 0) > t).length, p = acha(i);
+        return `<li style="--d:${antes < 0 ? 0 : Math.max(-8, Math.min(8, d))};--v:${t / max};--w:${era / max}" class="v${tom(p.e)}"><span class="pos">${t ? pos + 'º' : '·'}</span>${pessoa(p)}${t && pos === 1 ? ic('coroa', 'coroa fig') : ''}${G.seg[i] > 1 ? `<span class="serie">${ic('fogo')}${G.seg[i]}</span>` : ''}<span class="muda ${d > 0 ? 'sobe' : d < 0 ? 'desce' : ''}">${G.i && d ? `${ic('seta')}${Math.abs(d)}` : ''}</span><span class="mais ${G.gn[i] < 0 ? 'menos' : ''}">${G.gn[i] ? sinal(G.gn[i]) : ''}</span><b data-de="${era}" data-ate="${t}">${fmt(era)}</b></li>`;
       }).join('')}</ol></div>`;
     },
     pub(G) {
-      const r = { k: `${G.k}-${G.i}`, ph: G.ph, tema: G.tema, e: G.e, i: G.i, n: G.qs.length, dur: G.dur, x2: G.qs[G.i].x2, ap: G.qs[G.i].ap };
+      const r = { k: `${G.k}-${G.i}`, ph: G.ph, tema: G.tema, e: G.e, i: G.i, n: G.qs.length, dur: G.dur, x2: G.qs[G.i].x2, ap: G.qs[G.i].ap, te: G.qs[G.i].te };
       const q = G.qs[G.i];
-      if (G.pa == null && (G.ph === 'q' || G.ph === 'a')) Object.assign(r, { t: q.t, o: q.o, vf: q.vf, meia: G.meia, cor: Object.keys(G.cor), dn: Object.fromEntries(Object.entries(G.an).map(([i, a]) => [i, a.o])) });
+      if (G.pa == null && G.ph === 'p') Object.assign(r, { t: q.t, vf: q.vf });
+      if (G.pa == null && 'qsa'.includes(G.ph)) Object.assign(r, { t: q.t, o: q.o, vf: q.vf, meia: G.meia, cor: Object.keys(G.cor), dn: Object.fromEntries(Object.entries(G.an).map(([i, a]) => [i, a.o])) });
       if (G.ph === 'b') Object.assign(r, { tot: G.tot, dn: Object.keys(G.ap) });
       if (G.ph !== 'b' && q.ap) r.apv = G.ap;
       if (G.ph === 'a') { r.c = q.c; r.gn = G.gn; r.seg = G.seg; }
@@ -266,7 +294,7 @@ const jogos = {
         G.w[chave] = 1; G.auto = false; G.ult = p.p; pontos('Bingo', { [p.p]: 2000 });
         G.cl = `BINGO! ${p.n} fechou ${VALE[G.vale]}: +2.000${H.brinde ? ` e ${H.brinde}` : ''}`;
         if (G.vale === 'c') { G.fim = true; G.fimEm = Date.now() + 9000; } else G.sobe = true;
-        som.vitoria(); festa($('fx')); fala(`Bingo! ${p.n} ganhou!`);
+        som.vitoria(); festa(); fala(`Bingo! ${p.n} ganhou!`);
       }
       muda();
     },
@@ -274,10 +302,12 @@ const jogos = {
     html(G) {
       const at = G.n.at(-1), ganhou = (G.sobe || G.fim) && acha(G.ult), c = ganhou && cartela(ganhou.sd * 1000 + G.k);
       return `<div class="bingo"><div class="bolas"><div class="bola b1 ${at ? 'c' + Math.floor((at - 1) / 15) : ''}">${pedra(at)}</div><div class="ant">${G.n.slice(-5, -1).reverse().map(n => `<div class="bola c${Math.floor((n - 1) / 15)}">${pedra(n)}</div>`).join('')}</div></div>
-        <div class="lado">${G.cl ? `<p class="grito">${esc(G.cl)}</p>` : G.n.length ? '' : '<p class="grito">A cartela já está no celular de cada um. Fechou? Aperte BINGO!</p>'}
+        <div class="lado">${G.cl ? `<p class="grito ${ganhou ? 'fez' : ''}">${esc(G.cl)}</p>` : G.n.length ? '' : '<p class="grito">A cartela já está no celular de cada um. Fechou? Aperte BINGO!</p>'}
         ${c ? `<div class="cartela">${cabecaBingo}${c.map(x => `<span class="${!x || G.n.includes(x) ? 'on' : ''}">${x || ic('estrela')}</span>`).join('')}</div>`
-    : `<div class="mesa">${[0, 1, 2, 3, 4].map(k => `<div><b class="c${k}">${BINGO[k]}</b>${Array.from({ length: 15 }, (_, i) => { const n = k * 15 + i + 1; return `<span class="${n === at ? 'agora' : G.n.includes(n) ? 'on' : ''}">${n}</span>`; }).join('')}</div>`).join('')}</div>`}</div></div>`;
+    : `<div class="mesa">${[0, 1, 2, 3, 4].map(k => `<div class="c${k}"><b>${BINGO[k]}</b>${Array.from({ length: 15 }, (_, i) => { const n = k * 15 + i + 1; return `<span class="${n === at ? 'agora' : G.n.includes(n) ? 'on' : ''}">${n}</span>`; }).join('')}</div>`).join('')}</div>`}</div></div>`;
     },
+    /** A bola só rola quando acabou de sair. */
+    depois(G) { if (this.visto !== G.n.length) { this.visto = G.n.length; if (G.n.length) document.querySelector('.bingo')?.classList.add('rola'); } },
     pub: G => ({ k: G.k, vale: G.vale, n: G.n, cl: G.cl, brinde: H.brinde, w: Object.keys(G.w).filter(x => x[0] === G.vale).map(x => x.slice(2)), fim: G.fim }),
     bot(G, p) { if (G.n.length && !G.fim && !G.sobe && !faltam(cartela(p.sd * 1000 + G.k), G.n, G.vale) && Math.random() < 0.05) this.msg(G, p, { t: 'bingo', k: G.k }); },
   },
@@ -302,7 +332,7 @@ const jogos = {
     ganha(G, p) {
       if (!p || G.win) return;
       G.win = p.p; pontos('Desenho', { [p.p]: 1000, [G.a]: 500 });
-      this.fim(G, `${p.n} acertou: ${G.w}! +1.000, e +500 para ${nome(G.a)}`); som.vitoria(); festa($('fx'));
+      this.fim(G, `${p.n} acertou: ${G.w}! +1.000, e +500 para ${nome(G.a)}`); som.vitoria(); festa();
     },
     tick(G) { if (G.ph === 'r' && resta(G) <= 0) { this.fim(G, `Tempo! Era: ${G.w}`); muda(); } },
     msg(G, p, m) {
@@ -326,11 +356,11 @@ const jogos = {
       }
     },
     info: G => (G.ph === 'r' ? 'Mandem os palpites pelo celular' : ''),
-    html: G => `<div class="desenho" data-k="${G.k}"><canvas id="cv" aria-label="Desenho"></canvas><div class="lado"><b id="tm" class="gigante"></b><p id="dms" class="grito" aria-live="polite"></p><div id="dgs"></div></div></div>`,
+    html: G => `<div class="desenho" data-k="${G.k}"><canvas id="cv" aria-label="Desenho"></canvas><div class="lado">${anel}<p id="dms" class="grito" aria-live="polite"></p><div id="dgs"></div></div></div>`,
     depois(G) {
       ligaTela();
       $('dms').textContent = G.ph === 'w' ? `${nome(G.a)} está escolhendo o que desenhar no celular…` : G.ph === 'r' ? 'O que é isto?' : G.ms;
-      $('tm').hidden = G.ph !== 'r';
+      $('tm').parentNode.hidden = G.ph !== 'r';
       poe($('dgs'), G.gs.slice(-7).reverse().map(x => `<p>${esc(nome(x.i))}: <b>${esc(x.g)}</b></p>`).join(''));
     },
     pub: G => ({ k: G.k, a: G.a, ph: G.ph, op: G.ph === 'w' ? G.op : [], ms: G.ms, gs: G.gs }),
@@ -364,7 +394,7 @@ const jogos = {
       G.em = g.filter(i => this.ac(G, i) === m);
       if (G.em.length < 2 || G.em.every(i => G.tk[i].join() === G.tk[G.em[0]].join())) {
         G.ph = 'f'; G.fimEm = Date.now() + 8000; G.auto = false; G.w = m ? G.em : [];
-        if (G.w.length) { pontos('Loteria', Object.fromEntries(G.w.map(i => [i, 2000]))); som.vitoria(); festa($('fx')); }
+        if (G.w.length) { pontos('Loteria', Object.fromEntries(G.w.map(i => [i, 2000]))); som.vitoria(); festa(); }
       }
     },
     tick(G) {
@@ -414,9 +444,9 @@ const jogos = {
     },
     info: G => (G.ph === 'q' ? `${Object.keys(G.an).length} de ${H.pl.length} votaram` : G.gn.length ? '+500 para quem votou com a maioria' : 'Votos divididos, ninguém pontuou'),
     html(G) {
-      if (G.ph === 'q') return `<div class="meio"><h2>${esc(G.t)}</h2><p>Votem no celular. Quem votar com a maioria ganha 500 pontos.</p><b id="tm" class="gigante"></b></div>`;
+      if (G.ph === 'q') return `<div class="meio">${cartaz(G.t)}<div class="duo">${anel}<p>Votem no celular. Quem votar com a maioria ganha 500 pontos.</p></div></div>`;
       const l = Object.entries(G.c).sort((a, b) => b[1] - a[1]).slice(0, 6).filter(x => acha(x[0]));
-      return `<div class="meio"><h2>${esc(G.t)}</h2><div class="votos">${l.map(([i, c]) => `<div class="${G.w.includes(i) ? 'w' : ''}">${pessoa(acha(i))}<i style="--v:${c / l[0][1]}"></i><b>${c}</b></div>`).join('') || '<p>Ninguém votou.</p>'}</div></div>`;
+      return `<div class="meio">${cartaz(G.t, 'p')}<ol class="linhas">${l.map(([i, c], n) => `<li style="--n:${n}" class="${G.w.includes(i) ? 'w' : ''}">${pessoa(acha(i))}${G.w.includes(i) ? ic('coroa') : ''}<span class="barra v${tom(acha(i).e)}"><i style="--v:${c / l[0][1]}"></i></span><b>${c} ${c === 1 ? 'voto' : 'votos'}</b></li>`).join('') || '<li>Ninguém votou.</li>'}</ol></div>`;
     },
     pub: G => ({ k: G.k, t: G.t, ph: G.ph, dn: Object.keys(G.an), w: G.w, gn: G.gn }),
     bot(G, p) { if (G.ph === 'q' && !G.an[p.p] && Math.random() < 0.05) this.msg(G, p, { t: 'vot', k: G.k, o: sorteia(H.pl.slice(0, 3)).p }); },
@@ -445,9 +475,9 @@ const jogos = {
     },
     info: G => `${Object.keys(G.an).length} de ${H.pl.length} chutaram`,
     html(G) {
-      if (G.ph === 'q') return `<div class="meio"><h2>${esc(G.t)}</h2><p>Mandem um número pelo celular. Quem chegar mais perto ganha.</p><b id="tm" class="gigante"></b></div>`;
-      const l = Object.keys(G.an).filter(acha).sort((a, b) => this.dist(G, a) - this.dist(G, b)).slice(0, 6);
-      return `<div class="meio"><p>${esc(G.t)}</p><b class="gigante">${G.v}</b><div class="votos">${l.map(i => `<div class="${G.gn[i] ? 'w' : ''}">${pessoa(acha(i))}<b>${G.an[i]}</b><b>${G.gn[i] ? '+' + fmt(G.gn[i]) : ''}</b></div>`).join('') || '<p>Ninguém chutou.</p>'}</div></div>`;
+      if (G.ph === 'q') return `<div class="meio">${cartaz(G.t)}<div class="duo">${anel}<p>Mandem um número pelo celular. Quem chegar mais perto ganha.</p></div></div>`;
+      const l = Object.keys(G.an).filter(acha).sort((a, b) => this.dist(G, a) - this.dist(G, b)).slice(0, 5);
+      return `<div class="meio">${cartaz(G.t, 'p')}<div class="duo">${estouro(`<b class="${String(G.v).length > 4 ? 'longo' : ''}" data-de="0" data-ate="${G.v}" data-cru="1">${G.v}</b>`, 'num')}<ol class="linhas">${l.map((i, n) => `<li style="--n:${n + 6}" class="${G.gn[i] ? 'w' : ''}">${pessoa(acha(i))}<b>chutou ${G.an[i]}</b><b>${G.gn[i] ? '+' + fmt(G.gn[i]) : ''}</b></li>`).join('') || '<li>Ninguém chutou.</li>'}</ol></div></div>`;
     },
     pub: G => ({ k: G.k, t: G.t, ph: G.ph, an: G.ph === 'a' ? G.an : {}, dn: Object.keys(G.an), v: G.ph === 'a' ? G.v : null, gn: G.gn }),
     bot(G, p) { if (G.ph === 'q' && G.an[p.p] == null && Math.random() < 0.05) this.msg(G, p, { t: 'num', k: G.k, n: Math.round(G.v * (0.6 + Math.random() * 0.8)) }); },
@@ -520,7 +550,7 @@ const jogos = {
       if (G.ph !== 'r') return;
       const T = G.times[G.t];
       Object.assign(G, { ph: 'f', end: 0, ok, ultima: G.r >= H.mim.rod && G.t === G.times.length - 1 });
-      if (ok) { T.pt++; pontos('Imagem e ação', Object.fromEntries(T.g.map(i => [i, 500]))); som.vitoria(); festa($('fx')); } else som.tambor();
+      if (ok) { T.pt++; pontos('Imagem e ação', Object.fromEntries(T.g.map(i => [i, 500]))); som.vitoria(); festa(); } else som.tambor();
     },
     final: G => (G.times.some(t => t.pt) ? G.times.map((t, i) => ({ t: i, g: t.g, k: t.pt, v: `${t.pt} ${t.pt === 1 ? 'ponto' : 'pontos'}` })) : []),
     placar(G) { if (G.times.some(t => t.pt)) abrePodio(G); else { H.G = null; avisa('Nenhum time pontuou desta vez.'); } },
@@ -543,9 +573,9 @@ const jogos = {
       }
       const p = acha(G.a) || { e: '', n: '' }, T = `Time ${TIMES[G.t]}`, d = G.tipo === 'd';
       if (G.ph === 'v') return `<div class="mvez">${this.faixa(G)}<div class="cara t${G.t}"><p>${T} · ${d ? 'desenho' : 'mímica'} ${ic(d ? 'desenho' : 'mimica')}</p>${medalha(p.e)}<h2>${esc(p.n)}</h2><p>É a sua vez! A palavra vai aparecer no seu celular depois do OK do organizador.</p></div></div>`;
-      if (G.ph === 'f') return `<div class="mvez">${this.faixa(G)}<div class="meio"><p>${G.ok ? `${T} acertou!` : 'Não deu tempo!'}</p><h2 class="era">${esc(G.w)}</h2><p>${ic(G.te)} ${esc(G.tema)}${G.ok ? ' · +1 para o time e +500 para cada um' : ''}</p></div></div>`;
-      return `<div class="mvez">${this.faixa(G)}${d ? `<div class="desenho" data-k="${G.k}"><canvas id="cv" aria-label="Desenho"></canvas><div class="lado"><b id="tm" class="gigante"></b><p class="grito">${T}, o que ${esc(p.n)} está desenhando?</p><p>${ic(G.te)} ${esc(G.tema)}</p></div></div>`
-        : `<div class="meio"><p>${ic(G.te)} ${esc(G.tema)}</p><b id="tm" class="gigante"></b><h2>${T}, adivinhem a mímica de ${esc(p.n)}!</h2></div>`}</div>`;
+      if (G.ph === 'f') return `<div class="mvez">${this.faixa(G)}<div class="meio"><p class="tag">${ic(G.te)} ${esc(G.tema)}</p><h2 class="era">${esc(G.w)}</h2><h2>${G.ok ? `${T} acertou!` : 'Não deu tempo!'}</h2>${G.ok ? '<p>+1 para o time e +500 para cada um</p>' : ''}</div></div>`;
+      return `<div class="mvez">${this.faixa(G)}${d ? `<div class="desenho" data-k="${G.k}"><canvas id="cv" aria-label="Desenho"></canvas><div class="lado">${anel}<p class="grito">${T}, o que ${esc(p.n)} está desenhando?</p><p class="x2">${ic(G.te)} ${esc(G.tema)}</p></div></div>`
+        : `<div class="meio"><p class="tag">${ic(G.te)} ${esc(G.tema)}</p>${anel}<h2>${T}, adivinhem a mímica de ${esc(p.n)}!</h2></div>`}</div>`;
     },
     depois() { ligaTela(); },
     pub(G) {
@@ -658,9 +688,9 @@ const jogos = {
         return `<div class="mcfg"><section><h2>Categorias</h2><div class="chips">${ct.map(bot).join('')}</div><h2>Regras</h2><div class="chips">${re.map(bot).join('')}</div></section>
           <section><h2>Como joga</h2><ol class="passos"><li>Sai uma letra, e todos preenchem as categorias no celular.</li><li>Quem terminar primeiro grita STOP, e o tempo para.</li><li>A família confere as respostas e contesta pelo celular o que não vale.</li><li>Resposta única vale 100, repetida vale 50 e a única válida da categoria vale 150.</li></ol></section></div>`;
       }
-      if (G.ph === 'l') return '<div class="meio"><h2>A letra é…</h2><b id="sorte" class="gigante letra"></b></div>';
-      if (G.ph === 'w') return `<div class="stp"><b class="letra">${G.l}</b><div class="lado"><ul>${G.cats.map(i => `<li>${ic(CATEGORIAS[i].e)}<span>${esc(CATEGORIAS[i].nome)}</span></li>`).join('')}</ul>${barra}</div></div>`;
-      if (G.ph === 'f') return `<div class="meio dobro"><b class="gigante">STOP!</b><h2>${G.quem ? `${esc(nome(G.quem))} terminou primeiro` : 'Acabou o tempo'}</h2></div>`;
+      if (G.ph === 'l') return '<div class="meio"><h2>A letra é…</h2><div class="placa"><b><u id="sorte"></u></b></div></div>';
+      if (G.ph === 'w') return `<div class="stp ${G.cats.length > 5 ? 'muitas' : ''}"><div class="placa"><b><u>${G.l}</u></b></div><div class="lado"><ul>${G.cats.map((i, n) => `<li style="--n:${n}">${ic(CATEGORIAS[i].e)}<span>${esc(CATEGORIAS[i].nome)}</span></li>`).join('')}</ul><div class="tempo"><div class="trilho"><i id="bar"></i></div><b id="tm"></b></div></div></div>`;
+      if (G.ph === 'f') return `<div class="meio"><div class="placa"><b><u class="stop">STOP!</u></b></div><h2>${G.quem ? `${esc(nome(G.quem))} terminou primeiro` : 'Acabou o tempo'}</h2></div>`;
       if (G.ph === 'r') return jogos.quiz.ranking(G);
       const c = CATEGORIAS[G.cats[G.ci]], l = this.grupos(G, G.ci);
       return `<div class="conf"><h2>${ic(c.e)} ${esc(c.nome)} com ${G.l}</h2><div class="resps">${l.map(g => `<button class="${g.vale ? '' : 'nao'}" data-a="jul:${esc(g.c)}" title="${g.vale ? 'Anular resposta' : 'Aceitar resposta'}"><b>${esc(g.t)}</b><em>${g.vale ? '+' + g.pts : 'não vale'}</em><span>${g.q.map(i => pessoa(acha(i))).join('')}</span>${g.votos.length ? `<small>${g.votos.length} ${g.votos.length === 1 ? 'contestou' : 'contestaram'}</small>` : ''}</button>`).join('')}</div>${l.length ? '<p>Não concorda? Conteste pelo celular. Quem organiza decide tocando na resposta.</p>' : '<p class="vazio">Ninguém respondeu esta.</p>'}</div>`;
@@ -682,16 +712,17 @@ const jogos = {
     faz(G, a) { if (a === 'denovo') { H.G = null; paraFesta(); executa(G.de === 'quiz' ? 'temas' : G.de); } },
     info: () => '',
     tick(G) {
-      const n = Math.min(3, Math.floor((Date.now() - G.t0) / 1300));
-      if (G.l.length && n > G.feito) { G.feito = n; if (n === 3) { som.vitoria(); festa($('fx')); } else som.tambor(); muda(); }
+      const n = Math.max(0, Math.min(3, Math.floor((Date.now() - G.t0) / 1500)));
+      if (G.l.length && n > G.feito) { G.feito = n; if (n === 3) { som.vitoria(); setTimeout(festa, 450); } else if (G.l[3 - n]) som.sobe(); muda(); }
     },
     html(G) {
       if (!G.l.length) return '<div class="meio"><h2>Ninguém pontuou desta vez</h2><p>Bora tentar de novo?</p></div>';
       const quem = x => (x.i ? acha(x.i) : { n: `Time ${TIMES[x.t]}` }), rosto = x => (x.i ? medalha(quem(x)?.e) : `<span class="av t${x.t}">${ic('trofeu')}</span>`);
       const resto = G.l.slice(3, 11);
-      return `<div class="fimprova"><div class="podio">${[1, 0, 2].map(i => { const x = G.l[i]; return x && quem(x) ? `<div class="d${i} ${G.feito >= 3 - i ? 'sim' : ''}">${i ? '' : ic('coroa', 'coroa')}${rosto(x)}<b>${esc(quem(x).n)}</b><p>${esc(x.v)}</p><i>${x.pos}º</i></div>` : '<div></div>'; }).join('')}</div>
-        ${resto.length && G.feito === 3 ? `<ol class="resto">${resto.map(x => `<li><span class="pos">${x.pos}º</span>${x.i && acha(x.i) ? pessoa(acha(x.i)) : `<span class="nm">Time ${TIMES[x.t]}</span>`}<b>${esc(x.v)}</b></li>`).join('')}</ol>` : ''}</div>`;
+      return `<div class="fimprova"><div class="podio">${[1, 0, 2].map(i => { const x = G.l[i]; return x && quem(x) ? `<div class="d${i}">${i ? '' : ic('coroa', 'coroa fig')}${rosto(x)}<b>${esc(quem(x).n)}</b><p>${esc(x.v)}</p><i>${x.pos}º</i></div>` : '<div></div>'; }).join('')}</div>
+        ${resto.length && G.feito === 3 ? `<ol class="resto">${resto.map((x, n) => `<li style="--n:${n}"><span class="pos">${x.pos}º</span>${x.i && acha(x.i) ? pessoa(acha(x.i)) : `<span class="nm">Time ${TIMES[x.t]}</span>`}<b>${esc(x.v)}</b></li>`).join('')}</ol>` : ''}</div>`;
     },
+    depois(G) { for (const i of [0, 1, 2]) document.querySelector(`.podio .d${i}`)?.classList.toggle('sim', G.feito >= 3 - i); },
     pub: G => ({ feito: G.feito >= 3 || !G.l.length, de: G.de, tit: G.tit, l: G.l.map(({ i, g, t, pos, v }) => ({ i, g, t, pos, v })) }),
   },
 
@@ -703,10 +734,10 @@ const jogos = {
     faz(G, a) { if (a === 'teste') { paraFesta(); Object.assign(G, { end: Date.now() + 10900, foi: false }); } },
     tick(G) {
       const s = Math.ceil((G.end - Date.now()) / 1000);
-      if (s <= 0 && !G.foi) { G.foi = true; som.vitoria(); setTimeout(som.vitoria, 1700); fala(`Feliz ${G.ano}, ${H.festa || 'família'}!`); festa($('fx'), true); return muda(); }
-      if (s > 0 && s !== G.s) { G.s = s; if (s <= 10) som.tique(); const el = $('vt'); if (el) { el.innerHTML = emCasas(s <= 10 ? String(s) : falta(s)); el.className = s <= 10 ? 'ultimos' : ''; } }
+      if (s <= 0 && !G.foi) { G.foi = true; som.vitoria(); setTimeout(som.vitoria, 1700); fala(`Feliz ${G.ano}, ${H.festa || 'família'}!`); festa(true); return muda(); }
+      if (s > 0 && s !== G.s) { G.s = s; if (s <= 10) som[s > 3 ? 'conta' : 'ja'](); const el = $('vt'); if (el) { const t = s <= 10 ? String(s) : falta(s); el.innerHTML = emCasas(t); el.style.setProperty('--n', t.length); el.className = s <= 10 ? 'ultimos' : ''; if (s <= 10) { bate(el, 2.4); pintaPalco(['rosa', 'azul', 'laranja', 'verde', 'lilas', 'vermelho', 'turquesa'][s % 7]); agita(5); } } }
     },
-    html: G => `<div class="meio virada"><h2>${G.foi ? `Feliz Ano Novo, ${esc(H.festa || 'família')}!` : `Falta pouco para ${G.ano}`}</h2><b id="vt">${G.foi ? G.ano : ''}</b></div>`,
+    html: G => `<div class="meio virada"><h2>${G.foi ? `Feliz Ano Novo, ${esc(H.festa || 'família')}!` : `Falta pouco para ${G.ano}`}</h2><b id="vt" class="${G.foi ? 'foi' : ''}">${G.foi ? G.ano : ''}</b></div>`,
     pub: G => ({ ano: G.ano, foi: G.foi }),
   },
 };
@@ -722,11 +753,11 @@ const ARVORE = [['#16833b', [[0.5, 0.1], [0.3, 0.38], [0.7, 0.38], [0.5, 0.1]]],
   .flatMap(([c, p]) => p.flatMap((a, n) => Array.from({ length: 6 }, (_, s) => { const z = p[n + 1] || a, q = [a[0] + ((z[0] - a[0]) * s) / 6, a[1] + ((z[1] - a[1]) * s) / 6]; return !n && !s ? { a: 'n', c, w: 0.018, p: [q] } : { a: 'p', p: [q] }; })));
 
 // ---------- menu e ações: a mesma lista vira botão no telão e no celular que tem o controle
+// o último campo é o tamanho do cartão na abertura: gd ocupa quatro casas, lg ocupa duas
 const MENU = [
-  ['temas', 'quiz', 'Quiz', 'Perguntas rápidas e aposta no final', 1], ['bingo', 'bingo', 'Bingo', 'Cartela no celular', 1], ['desenho', 'desenho', 'Desenho', 'Um desenha, todos adivinham', 2],
-  ['mimica', 'mimica', 'Imagem e ação', 'Mímica em times', 4], ['mosca', 'mosca', 'Na mosca', 'O chute mais perto ganha', 1], ['quem', 'quem', 'Quem é?', 'Vote em alguém da família', 2],
-  ['stop', 'stop', 'Stop', 'Uma letra, várias categorias', 2],
-  ['loteria', 'loteria', 'Loteria', '6 números, um vencedor', 1], ['podio', 'podio', 'Pódio geral', 'A soma de todos os jogos', 1], ['virada', 'virada', 'Virada', 'Contagem até meia-noite', 0],
+  ['temas', 'quiz', 'Quiz', 'Perguntas rápidas e aposta no final', 1, 'gd'], ['bingo', 'bingo', 'Bingo', 'Cartela no celular', 1], ['desenho', 'desenho', 'Desenho', 'Adivinhe o rabisco', 2],
+  ['mosca', 'mosca', 'Na mosca', 'O chute mais perto', 1], ['quem', 'quem', 'Quem é?', 'Vote em alguém', 2], ['mimica', 'mimica', 'Imagem e ação', 'Mímica e desenho em times', 4, 'lg'],
+  ['stop', 'stop', 'Stop', 'Uma letra só', 2], ['loteria', 'loteria', 'Loteria', '6 números', 1], ['podio', 'podio', 'Pódio geral', 'A soma de todos os jogos', 1, 'lg'], ['virada', 'virada', 'Virada', 'Contagem até meia-noite', 0, 'lg'],
 ];
 const temas = () => {
   const l = TEMAS.map((t, i) => ({ id: 'tema:' + i, ...t }));
@@ -768,36 +799,99 @@ const qr = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.cre
 const topo = () => {
   const G = H.G, j = G && jogos[G.m];
   document.title = `${H.festa || NOME} · Telão`;
-  poe($('topo'), `${marca(H.festa)}${G ? ic(j.icone?.(G) || G.m, 'tico') : ''}<h1>${esc(j ? j.titulo(G) : '')}</h1><span class="info">${esc(j ? j.info(G) : '')}</span>
-    ${G ? `<span class="sala">${esc(location.host)} · sala <b>${H.sala}</b></span>` : ''}${noAr ? '' : '<span class="semrede">Conectando…</span>'}
-    <button class="leve" data-d="pessoas">Pessoas</button><button class="leve" data-d="ajustes">Ajustes</button><button class="leve" data-d="cheia">Tela cheia</button>`);
+  poe($('topo'), `${marca(H.festa)}${G ? `<span class="qual">${ic(j.icone?.(G) || G.m)}<h1>${esc(j.titulo(G))}</h1></span>${j.passos?.(G) || ''}` : ''}<span class="info">${esc(j ? j.info(G) : '')}</span>
+    ${G ? `<span class="sala">${esc(location.host)} · sala<b>${H.sala}</b></span>` : ''}${noAr ? '' : '<span class="semrede">Conectando…</span>'}
+    <button class="leve" data-d="pessoas">${ic('quem')}Pessoas</button><button class="leve" data-d="ajustes">${ic('ajustes')}Ajustes</button><button class="leve" data-d="cheia" aria-label="Tela cheia">${ic('cheia')}${G ? '' : 'Tela cheia'}</button>`);
 };
+const cartao = (id, cor, icone, nome, sub, n, tam = '') => `<button class="jogo ${tam}" data-a="${id}" data-cor="${cor}" style="--n:${n}"><i>${ic(icone)}</i><span><b>${esc(nome)}</b><br><small>${sub}</small></span></button>`;
 const inicio = () => {
   const l = ordem(), t = H.menu === 'temas';
   const jogosHtml = t
-    ? `<div class="tit"><h2>Escolha o tema</h2><button class="leve" data-a="qtd">${H.qtd} perguntas</button><button class="leve" data-a="sair">Voltar</button></div><div class="grade">${temas().map((x, i) => `<button class="jogo k${i % 5}" data-a="${x.id}"><i>${ic(x.e)}</i><b>${esc(x.nome)}</b><small>${x.q.length + x.v.length} ${x.q.length + x.v.length === 1 ? 'pergunta' : 'perguntas'}</small></button>`).join('')}</div>${H.minhas.length ? '' : '<p class="dica">Dica: em Ajustes, dá para criar perguntas sobre a própria família.</p>'}`
-    : `<div class="grade">${MENU.map(([id, e, n, d], i) => `<button class="jogo k${i % 5}" data-a="${id}"><i>${ic(e)}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
-  return `<div class="inicio"><section class="entrar"><h2>Aponte a câmera e entre</h2><div class="qr">${qr(link())}</div><p>ou abra <b>${esc(location.host)}</b><br>e digite a sala</p><p class="codigo">${H.sala}</p></section>
+    ? `<div class="tit"><h2>Escolha o tema</h2><button class="leve" data-a="qtd">${H.qtd} perguntas</button><button class="leve" data-a="sair">Voltar</button></div><div class="grade tres ${temas().length % 3 === 2 ? 'oito' : ''}">${temas().map((x, i) => cartao(x.id, COR[x.e], x.e, x.nome, `${x.q.length + x.v.length} ${x.q.length + x.v.length === 1 ? 'pergunta' : 'perguntas'}`, i)).join('')}</div>${H.minhas.length ? '' : '<p class="dica">Dica: em Ajustes, dá para criar perguntas sobre a própria família.</p>'}`
+    : `<div class="grade">${MENU.map(([id, e, n, d, , tam], i) => cartao(id, COR[id], e, n, d, i, tam)).join('')}</div>`;
+  return `<div class="inicio"><section class="entrar"><h1>${letreiro(H.festa)}</h1><div class="cartaz"><div><h2>Aponte a câmera e entre!</h2><div class="qr">${qr(link())}</div><p>ou abra <b>${esc(location.host)}</b><br>e digite a sala</p><p class="codigo" aria-label="Sala ${H.sala}">${[...H.sala].map(x => `<i>${x}</i>`).join('')}</p></div></div></section>
     <section class="menu">${jogosHtml}</section>
-    <section class="rank"><h2>Ranking</h2><ol>${l.map(p => `<li class="${p.x && lugar(p) === 1 ? 'um' : ''} ${vivo(p) ? '' : 'fora'}"><span class="pos">${p.x ? lugar(p) + 'º' : '·'}</span>${pessoa(p)}<b>${fmt(p.x)}</b></li>`).join('') || '<li class="vazio">Quem entrar aparece aqui.</li>'}</ol></section></div>`;
+    <section class="rank"><h2>${ic('trofeu', 'fig')}Ranking</h2><ol>${l.map(p => `<li class="${p.x && lugar(p) === 1 ? 'um' : ''} ${vivo(p) ? '' : 'fora'}"><span class="pos">${p.x ? lugar(p) + 'º' : '·'}</span>${pessoa(p)}<b>${fmt(p.x)}</b></li>`).join('') || '<li class="vazio">Quem entrar aparece aqui</li>'}</ol></section></div>`;
 };
+
+// ---------- troca de cena: a cortina cobre a tela, a página muda por baixo e a cortina sai
+let onde, coberto = 0, momento = '', fimNova;
+const cortina = m => {
+  const v = $('vinheta'), [, e, n] = MENU.find(x => x[0] === (m === 'quiz' ? 'temas' : m)) || ['', 'quiz', ''];
+  v.dataset.cor = m === 'menu' ? 'roxo' : COR[m] === 'amarelo' ? 'rosa' : COR[m];
+  v.innerHTML = `<i></i><i></i><i></i>${m === 'menu' ? '' : `<div>${ic(e, 'fig')}${n}</div>`}`;
+  v.className = ''; void v.offsetWidth; v.className = 'vai';
+  setTimeout(() => { v.className = ''; v.innerHTML = ''; }, 1300);
+  som.passa(); coberto = Date.now() + 380; setTimeout(desenha, 390);
+};
+/** Carinhas do rodapé: apagadas até a pessoa responder. Mexe só na classe, para cada uma pular uma vez. */
+const turma = () => {
+  const G = H.G, el = $('turma'), f = G && G.pa == null && prontos[G.m]?.(G);
+  if (!f || !H.pl.length) return poe(el, '');
+  const l = H.pl.slice(0, 16);
+  poe(el, `<b></b>${l.map(p => `<span data-p="${p.p}">${medalha(p.e)}</span>`).join('')}`);
+  el.firstChild.textContent = `${f.length}/${H.pl.length}`;
+  for (const p of l) el.querySelector(`[data-p="${p.p}"] .av`)?.classList.toggle('foi', f.includes(p.p));
+};
+const ENFEITES = { quiz: G => ['?', G.ph === 'c' || !G.qs[G.i].te ? G.e : G.qs[G.i].te, '?'], podio: () => ['estrela', 'trofeu', 'coroa'], virada: () => ['estrela', 'brilho', 'brinde'], bingo: () => ['bingo', 'estrela'], loteria: () => ['aposta', 'loteria'], mimica: () => ['mimica', 'desenho'], stop: () => ['stop', 'relogio'], mosca: () => ['mosca', '?'], quem: () => ['quem', '?'], desenho: () => ['desenho', '?'] };
+/** Rede de segurança: pergunta comprida diminui até caber no letreiro, e se o resto não couber (muita gente, muitos botões) o palco inteiro encolhe. */
+const naoCabe = p => {
+  const q = p.firstElementChild, px = parseFloat;
+  if (!q) return false;
+  const c = getComputedStyle(p), m = getComputedStyle(q);
+  return q.offsetHeight + px(m.marginTop) + px(m.marginBottom) > p.clientHeight - px(c.paddingTop) - px(c.paddingBottom) + 2;
+};
+const cabe = () => {
+  const p = $('palco'), h = p.querySelector('.quiz h2'), carta = h?.parentNode;
+  p.style.fontSize = ''; if (h) h.style.fontSize = '';
+  if (innerWidth <= 900) return;
+  for (let z = 0.95; z >= 0.5 && naoCabe(p); z -= 0.05) p.style.fontSize = `${z}em`;
+  if (!h) return;
+  const t = parseFloat(getComputedStyle(h).fontSize), folga = () => { const c = getComputedStyle(carta); return carta.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom); };
+  for (let z = 0.95; z >= 0.5 && h.offsetHeight > folga(); z -= 0.05) h.style.fontSize = `${t * z}px`;
+};
+addEventListener('resize', cabe);
 function desenha() {
-  const G = H.G, j = G && jogos[G.m];
+  const G = H.G, j = G && jogos[G.m], aqui = G ? G.m : 'menu', antes = onde;
+  onde = aqui;
+  if (antes && antes !== aqui && !calmo) cortina(aqui);
+  if (Date.now() < coberto) return;
   topo();
   document.body.classList.toggle('jogando', !!G);
+  pintaPalco(G ? corDoPalco(G.m, { ...G, te: G.qs?.[G.i]?.te }) : 'roxo');
+  enfeita(G ? ENFEITES[G.m](G) : ['?', 'estrela', 'trofeu', '?', 'raio', 'musica']);
+  // "nova" liga as animações de entrada só quando o momento muda, e não a cada atualização da página
+  const k = [aqui, H.menu, G?.k, G?.i, G?.ph, G?.pa != null, G?.ci].join(), virou = k !== momento;
+  if (virou) {
+    momento = k; document.body.classList.add('nova'); clearTimeout(fimNova); fimNova = setTimeout(() => document.body.classList.remove('nova'), 1500);
+    agita({ c: 3, d: 8, a: 5, b: 2 }[G?.m === 'quiz' && G.ph] || (aqui === 'podio' ? 3 : 1));
+  }
+  $('palco').dataset.ph = G?.m === 'quiz' && G.pa == null ? G.ph : '';
   poe($('palco'), j ? j.html(G) : inicio());
   j?.depois?.(G);
+  if (virou) j?.entra?.(G);
+  conta(); turma();
   poe($('acoes'), G ? acoes().filter(a => !a.palco).map(a => `<button class="${a.p ? '' : 'leve'}" data-a="${esc(a.id)}">${ic(a.i)}${esc(a.l)}</button>`).join('') : '');
-  relogios();
+  cabe(); relogios();
 }
 let seg = -1;
+/** Momentos em que o suspense toca ao fundo. */
+const tenso = G => (G.ph === 'q' && ['quiz', 'quem', 'mosca'].includes(G.m)) || (G.m === 'stop' && G.ph === 'w');
 function relogios() {
   const G = H.G;
-  if (!G || G.pa != null) return;
-  const l = resta(G), s = Math.ceil(l / 1000), tm = $('tm'), b = $('bar');
-  if (tm) tm.textContent = G.m === 'desenho' ? relogio(s) : s;
-  if (b) b.style.width = l / G.dur * 100 + '%';
-  if (s !== seg) { seg = s; if (tm && s > 0 && s <= 5) som.tique(); }
+  if (!G || G.pa != null) { document.body.classList.remove('urge'); return musica(0); }
+  const l = resta(G), s = Math.ceil(l / 1000), tm = $('tm'), b = $('bar'), arco = $('arco'), abre = G.m === 'quiz' && G.ph === 'c';
+  if (tm) {
+    const t = abre ? (s > 3 || s < 1 ? '' : String(s)) : G.m === 'desenho' ? relogio(s) : String(s);
+    if (tm.textContent !== t) { tm.textContent = t; tm.classList.toggle('longo', t.length > 2); if (abre && t) { bate(tm, 2.6); som.conta(); } else if (s <= 5) bate(tm, 1.5); }
+  }
+  const total = G.dur || { quem: 25000, mosca: 30000, desenho: 75000, mimica: (H.mim?.seg || 60) * 1000 }[G.m];
+  if (b) b.style.width = Math.min(100, l / total * 100) + '%';
+  if (arco) arco.style.strokeDashoffset = 1 - Math.min(1, l / total);
+  const corre = !!tm && tm.offsetParent !== null && s > 0 && (G.m !== 'quiz' || G.ph === 'q' || G.ph === 'b');
+  document.body.classList.toggle('urge', corre && s <= 5);
+  musica(tenso(G) ? (s <= 5 ? 2 : 1) : 0);
+  if (s !== seg) { seg = s; if (corre && s <= 5) som.tique(); }
 }
 let voltas = 0;
 setInterval(() => {
@@ -847,7 +941,7 @@ function dlgAjustes() {
   const u = H.log.at(-1);
   abre(`<h2>Ajustes</h2>
     <label>Nome<input id="festa" maxlength="30" value="${esc(H.festa)}" placeholder="Ex.: Família Souza" autocomplete="off"></label><p>Aparece no telão e no celular de todo mundo. Vazio, fica “${NOME}”.</p>
-    <div class="linha"><button class="${H.som ? '' : 'leve'}" data-x="som">Som ${H.som ? 'ligado' : 'desligado'}</button><button class="${H.voz ? '' : 'leve'}" data-x="voz">Voz ${H.voz ? 'ligada' : 'desligada'}</button>
+    <div class="linha"><button class="${H.som ? '' : 'leve'}" data-x="som">Som ${H.som ? 'ligado' : 'desligado'}</button><button class="${H.mus ? '' : 'leve'}" data-x="mus">Música ${H.mus ? 'ligada' : 'desligada'}</button><button class="${H.voz ? '' : 'leve'}" data-x="voz">Voz ${H.voz ? 'ligada' : 'desligada'}</button>
     <label class="lado">Pedra do bingo a cada<select id="rit">${[5, 8, 12].map(n => `<option value="${n}" ${n === H.ritmo ? 'selected' : ''}>${n} segundos</option>`).join('')}</select></label></div>
     <h3>Perguntas da família</h3><p>Viram um tema próprio no quiz. Ficam guardadas só neste computador.</p>
     <form id="fq"><select name="tipo" aria-label="Tipo de pergunta"><option value="m">Quatro opções</option><option value="v" ${tipoNovo === 'v' ? 'selected' : ''}>Verdadeiro ou falso</option></select><input name="t" maxlength="140" required placeholder="${tipoNovo === 'v' ? 'Ex.: O vô já foi goleiro.' : 'Ex.: Em que cidade a vó nasceu?'}" aria-label="Pergunta">${tipoNovo === 'v' ? '<select name="vf" aria-label="Resposta"><option value="1">É verdadeiro</option><option value="0">É falso</option></select>' : `<input name="a" maxlength="50" required placeholder="Resposta certa" aria-label="Resposta certa"><input name="b" maxlength="50" required placeholder="Resposta errada" aria-label="Resposta errada 1"><input name="c" maxlength="50" required placeholder="Outra errada" aria-label="Resposta errada 2"><input name="d" maxlength="50" required placeholder="Mais uma errada" aria-label="Resposta errada 3">`}<button>Adicionar pergunta</button><p id="eq" role="alert"></p></form>
@@ -856,6 +950,7 @@ function dlgAjustes() {
     const [a, i] = x.split(':');
     if (a === 'som') somLigado(H.som = !H.som);
     if (a === 'voz') vozLigada(H.voz = !H.voz);
+    if (a === 'mus') musicaVale(H.mus = !H.mus);
     if (a === 'apaga') { H.minhas.splice(+i, 1); delete H.usadas[`q${nossoTema()}`]; delete H.usadas[`v${nossoTema()}`]; }
     if (a === 'desfaz') { const l = H.log.pop(); for (const [p, v] of Object.entries(l.g)) { const q = acha(p); if (q) q.x -= v; } }
     if (a === 'zera') return certeza(b, () => { H.pl.forEach(p => { p.x = 0; }); H.log = []; muda(); dlgAjustes(); });
@@ -877,7 +972,7 @@ function dlgAjustes() {
 
 // ---------- início: um telão por navegador, para dois não disputarem a mesma sala
 const comeca = () => {
-  somLigado(H.som); vozLigada(H.voz); conecta(); muda();
+  somLigado(H.som); vozLigada(H.voz); musicaVale(H.mus); conecta(); muda();
   const acorda = () => navigator.wakeLock?.request('screen').catch(() => {});
   acorda(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { acorda(); publica(); } });
 };

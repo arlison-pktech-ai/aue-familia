@@ -36,13 +36,36 @@ export const publico = id => {
 export const AVATARES = ['papagaio', 'tucano', 'flamingo', 'pinguim', 'coruja', 'tigre', 'leao', 'panda', 'jacare', 'golfinho', 'polvo', 'abelha', 'tartaruga', 'macaco', 'raposa', 'elefante', 'unicornio', 'dino', 'abacaxi', 'guitarra', 'bobo', 'ninja', 'pirata', 'astronauta'];
 export const REACOES = ['festa', 'palmas', 'coracao', 'raio', 'fogo'];
 export const ic = (n, c = '') => (ICONES[n] ? `<svg class="ic ${c}" viewBox="0 0 512 512" aria-hidden="true">${ICONES[n]}</svg>` : '');
+/** Cor de cada jogador: a mesma no medalhão e na barra do ranking. */
+export const tom = e => Math.max(0, AVATARES.indexOf(e)) % 7;
 /** Medalhão do jogador. */
-export const medalha = e => { const i = Math.max(0, AVATARES.indexOf(e)); return `<span class="av v${i % 5}">${ic(AVATARES[i])}</span>`; };
+export const medalha = e => `<span class="av v${tom(e)}">${ic(AVATARES.includes(e) ? e : AVATARES[0])}</span>`;
+/** Explosão de história em quadrinhos: moldura para ícones, números e avisos. */
+const PONTAS = Array.from({ length: 32 }, (_, i) => { const r = i % 2 ? 76 : 97, a = (i / 32) * 2 * Math.PI; return `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`; }).join('L');
+export const estouro = (dentro, c = '') => `<span class="estouro ${c}"><svg viewBox="-104 -104 208 208" aria-hidden="true"><path d="M${PONTAS}Z"/></svg><span>${dentro}</span></span>`;
+
+/** Cor do palco (veja data-cor em estilo.css): cada jogo e cada tema do quiz tem a sua. */
+export const COR = {
+  temas: 'rosa', quiz: 'rosa', bingo: 'azul', desenho: 'laranja', mosca: 'verde', quem: 'lilas', mimica: 'turquesa', stop: 'vermelho', loteria: 'turquesa', podio: 'amarelo', virada: 'noite',
+  misturado: 'roxo', familia: 'rosa', natal: 'vermelho', brasil: 'verde', mundo: 'azul', ciencia: 'turquesa', musica: 'lilas', brinde: 'noite', mesa: 'laranja',
+};
+/** g é o estado do jogo no telão ou o que o celular recebe: os dois têm ph, e e te. */
+export const corDoPalco = (m, g) => {
+  if (m !== 'quiz') return m === 'podio' ? 'roxo' : (m === 'mimica' && g.ph !== 'cfg' && ['laranja', 'rosa', 'verde', 'vermelho'][g.t]) || (m === 'stop' && g.ph === 'r' ? 'roxo' : COR[m] || 'roxo');
+  return { d: 'amarelo', b: 'vermelho', r: 'roxo' }[g.ph] || COR[(g.ph !== 'c' && g.te) || g.e] || 'roxo';
+};
+
 /** Nome que aparece enquanto o campo dos ajustes do telão está vazio. */
 export const NOME = 'Brinde';
-const TACAS = '<svg viewBox="8 2 48 54" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 21.5L29 17.6 29.8 31.5a7 7 0 0 1-12.5 3.400zM24.5 38.200L28.300 52.500M22.500 54L34 51M49.500 21.500L35 17.600 34.200 31.500a7 7 0 0 0 12.500 3.400zM39.500 38.200L35.700 52.500M41.500 54L30 51M32 5v6M22.500 7.500l2.500 4.500M41.500 7.500L39 12"/><path stroke="none" fill="currentColor" d="M16.500 27.500l12.900-3.400.4 7.400a7 7 0 0 1-12.500 3.400zM47.500 27.500l-12.900-3.400-.4 7.400a7 7 0 0 0 12.500 3.400z"/></svg>';
-/** Marca: duas taças e o nome da festa, em letra menor quando o nome é comprido. */
-export const marca = n => { n ||= NOME; return `<span class="logo ${n.length > 20 ? 'n3' : n.length > 11 ? 'n2' : ''}">${TACAS}<span>${esc(n)}</span></span>`; };
+const EMBLEMA = '<svg class="emblema" viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-9 50 50)"><rect x="9" y="14" width="82" height="80" rx="25" fill="#1b0640"/><rect x="9" y="7" width="82" height="80" rx="25" fill="#ff2f86" stroke="#1b0640" stroke-width="7"/><path d="M17 40a24 24 0 0 1 24-26h18a24 24 0 0 1 24 26c-20-8-46-8-66 0z" fill="#fff" opacity=".28"/><path d="M35 37c0-20 31-20 31-1 0 13-15 12-15 24" fill="none" stroke="#1b0640" stroke-width="22" stroke-linecap="round"/><circle cx="51" cy="74" r="12" fill="#1b0640"/><path d="M35 37c0-20 31-20 31-1 0 13-15 12-15 24" fill="none" stroke="#ffd21f" stroke-width="11" stroke-linecap="round"/><circle cx="51" cy="74" r="6.500" fill="#ffd21f"/></g></svg>';
+/** Marca numa linha só, para o cabeçalho. */
+export const marca = n => { n ||= NOME; return `<span class="logo ${n.length > 20 ? 'n3' : n.length > 11 ? 'n2' : ''}">${EMBLEMA}<span>${esc(n)}</span></span>`; };
+/** Marca de abertura: "Família" em cima, o sobrenome enorme embaixo. --c é a palavra mais comprida e define o tamanho da letra. */
+export const letreiro = n => {
+  n = (n || NOME).trim();
+  const [, a, b] = /^(fam[ií]lia)\s+(.+)$/i.exec(n) || [0, '', n];
+  return `<span class="marcao" style="--c:${Math.max(4, ...b.split(/\s+/).map(p => p.length))}">${EMBLEMA}${a ? `<small>${esc(a)}</small>` : ''}<span class="${b.length > 14 ? 'longo' : ''}">${esc(b)}</span></span>`;
+};
 export const LETRAS = 'ABCD';
 export const relogio = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 /** Um espaço fixo por algarismo, para a contagem não tremer. */

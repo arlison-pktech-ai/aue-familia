@@ -19,6 +19,7 @@ const NOMES = {
   palmas: 'high-five', coracao: 'hearts', fogo: 'flame',
   // interface
   aposta: 'two-coins', certo: 'check-mark', errado: 'cross-mark', estrela: 'round-star', raio: 'focused-lightning', coringa: 'card-joker', controle: 'gamepad', relogio: 'stopwatch', pausa: 'pause-button', trofeu: 'trophy', coroa: 'crown', borracha: 'soap', seta: 'plain-arrow',
+  ajustes: 'gears', cheia: 'expand', tocar: 'play-button', proxima: 'next-button', cadeado: 'padlock', celular: 'smartphone', tonto: 'knocked-out-stars', brilho: 'sparkles', bomba: 'spiky-explosion',
 };
 // desenhados para o app
 const PROPRIOS = {

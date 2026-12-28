@@ -32,7 +32,15 @@ Para testar sem internet, em abas do mesmo navegador: `/telao?local` e `/?s=CÓD
 As perguntas ficam em `src/conteudo.js`. O endereço e a chave publicável do Supabase ficam em `src/config.js` e podem ser
 trocados por `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`.
 
-O visual é uma noite de Réveillon: as cores ficam no começo de `src/estilo.css` e o céu com fogos é gerado por `scripts/fogos.mjs`.
+O visual é o de um programa de quiz ao vivo, e cada jogo tem a sua cor de palco:
+
+- `src/estilo.css`: base comum, com as cores (`[data-cor=…]`), botões, carinhas e animações. `src/telao.css` e `src/celular.css` têm o que é de cada tela.
+- `src/cena.js`: o palco atrás de tudo (raios de luz, holofotes, ícones flutuando).
+- `src/festa.js`: sons, música de suspense, voz e confete, tudo gerado na hora, sem arquivos de áudio. Som, música e voz ligam e desligam em Ajustes.
+- `COR` e `corDoPalco`, em `src/comum.js`: a cor de cada jogo e de cada tema do quiz.
+
+No telão tudo é medido em `em`, então a tela inteira cresce junto com a TV. Quem pede menos movimento no sistema vê a versão sem animações.
+
 O repositório, o projeto do Supabase e as chaves salvas no navegador continuam com o nome antigo, `aue`, para ninguém perder pontos.
 
 Ícones: [game-icons.net](https://game-icons.net), por Lorc, Delapouite e colaboradores, licença CC BY 3.0. Para trocar, veja `scripts/icones.mjs`.
