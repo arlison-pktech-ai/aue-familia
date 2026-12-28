@@ -30,7 +30,7 @@ const acha = pid => H.pl.find(p => p.p === pid);
 const nome = pid => acha(pid)?.n || '';
 const ordem = () => [...H.pl].sort((a, b) => b.x - a.x);
 const lugar = p => 1 + H.pl.filter(q => q.x > p.x).length;
-const pessoa = p => `${medalha(p.e)}<span class="nm">${esc(p.n)}</span>`;
+const pessoa = p => `${medalha(p.e)}<span class="nm ${p.n.length > 10 ? 'lg' : ''}">${esc(p.n)}</span>`;
 const pontos = (rotulo, g) => {
   if (!Object.keys(g).length) return;
   for (const [i, v] of Object.entries(g)) { const p = acha(i); if (p) p.x += v; }
@@ -322,7 +322,7 @@ const jogos = {
     titulo: G => `Desenho de ${nome(G.a)}`,
     acts: G => (G.ph === 'w' ? [{ id: 'novo', l: 'Passar a vez' }, volta(G)]
       : G.ph === 'r' ? [{ id: 'encerra', l: 'Parar o tempo' }]
-        : [{ id: 'novo', l: 'Próximo desenho', p: 1 }, volta(G), ...(G.win ? [] : H.pl.filter(p => p.p !== G.a).slice(0, 12).map(p => ({ id: 'falou:' + p.p, l: `${p.n} acertou falando` })))]),
+        : [{ id: 'novo', l: 'Próximo desenho', p: 1 }, volta(G), ...(G.win ? [] : H.pl.filter(p => p.p !== G.a).slice(0, 12).map(p => ({ id: 'falou:' + p.p, l: H.pl.length > 6 ? `${p.n} acertou` : `${p.n} acertou falando` })))]),
     faz(G, a) {
       if (a === 'novo') H.G = this.novo();
       if (a === 'encerra') this.fim(G, `Era: ${G.w}`);
@@ -477,7 +477,7 @@ const jogos = {
     html(G) {
       if (G.ph === 'q') return `<div class="meio">${cartaz(G.t)}<div class="duo">${anel}<p>Mandem um número pelo celular. Quem chegar mais perto ganha.</p></div></div>`;
       const l = Object.keys(G.an).filter(acha).sort((a, b) => this.dist(G, a) - this.dist(G, b)).slice(0, 5);
-      return `<div class="meio">${cartaz(G.t, 'p')}<div class="duo">${estouro(`<b class="${String(G.v).length > 4 ? 'longo' : ''}" data-de="0" data-ate="${G.v}" data-cru="1">${G.v}</b>`, 'num')}<ol class="linhas">${l.map((i, n) => `<li style="--n:${n + 6}" class="${G.gn[i] ? 'w' : ''}">${pessoa(acha(i))}<b>chutou ${G.an[i]}</b><b>${G.gn[i] ? '+' + fmt(G.gn[i]) : ''}</b></li>`).join('') || '<li>Ninguém chutou.</li>'}</ol></div></div>`;
+      return `<div class="meio">${cartaz(G.t, 'p')}<div class="duo">${estouro(`<b style="--n:${String(G.v).length}" data-de="0" data-ate="${G.v}" data-cru="1">${G.v}</b>`, 'num')}<ol class="linhas">${l.map((i, n) => `<li style="--n:${n + 6}" class="${G.gn[i] ? 'w' : ''}">${pessoa(acha(i))}<b>chutou ${G.an[i]}</b><b>${G.gn[i] ? '+' + fmt(G.gn[i]) : ''}</b></li>`).join('') || '<li>Ninguém chutou.</li>'}</ol></div></div>`;
     },
     pub: G => ({ k: G.k, t: G.t, ph: G.ph, an: G.ph === 'a' ? G.an : {}, dn: Object.keys(G.an), v: G.ph === 'a' ? G.v : null, gn: G.gn }),
     bot(G, p) { if (G.ph === 'q' && G.an[p.p] == null && Math.random() < 0.05) this.msg(G, p, { t: 'num', k: G.k, n: Math.round(G.v * (0.6 + Math.random() * 0.8)) }); },
@@ -720,7 +720,7 @@ const jogos = {
       const quem = x => (x.i ? acha(x.i) : { n: `Time ${TIMES[x.t]}` }), rosto = x => (x.i ? medalha(quem(x)?.e) : `<span class="av t${x.t}">${ic('trofeu')}</span>`);
       const resto = G.l.slice(3, 11);
       return `<div class="fimprova"><div class="podio">${[1, 0, 2].map(i => { const x = G.l[i]; return x && quem(x) ? `<div class="d${i}">${i ? '' : ic('coroa', 'coroa fig')}${rosto(x)}<b>${esc(quem(x).n)}</b><p>${esc(x.v)}</p><i>${x.pos}º</i></div>` : '<div></div>'; }).join('')}</div>
-        ${resto.length && G.feito === 3 ? `<ol class="resto">${resto.map((x, n) => `<li style="--n:${n}"><span class="pos">${x.pos}º</span>${x.i && acha(x.i) ? pessoa(acha(x.i)) : `<span class="nm">Time ${TIMES[x.t]}</span>`}<b>${esc(x.v)}</b></li>`).join('')}</ol>` : ''}</div>`;
+        ${resto.length && G.feito === 3 ? `<ol class="resto">${resto.map((x, n) => `<li class="${x.v.length > 14 ? 'duas' : ''}" style="--n:${n}"><span class="pos">${x.pos}º</span>${x.i && acha(x.i) ? pessoa(acha(x.i)) : `<span class="nm">Time ${TIMES[x.t]}</span>`}<b>${esc(x.v)}</b></li>`).join('')}</ol>` : ''}</div>`;
     },
     depois(G) { for (const i of [0, 1, 2]) document.querySelector(`.podio .d${i}`)?.classList.toggle('sim', G.feito >= 3 - i); },
     pub: G => ({ feito: G.feito >= 3 || !G.l.length, de: G.de, tit: G.tit, l: G.l.map(({ i, g, t, pos, v }) => ({ i, g, t, pos, v })) }),
@@ -800,7 +800,7 @@ const topo = () => {
   const G = H.G, j = G && jogos[G.m];
   document.title = `${H.festa || NOME} · Telão`;
   poe($('topo'), `${marca(H.festa)}${G ? `<span class="qual">${ic(j.icone?.(G) || G.m)}<h1>${esc(j.titulo(G))}</h1></span>${j.passos?.(G) || ''}` : ''}<span class="info">${esc(j ? j.info(G) : '')}</span>
-    ${G ? `<span class="sala">${esc(location.host)} · sala<b>${H.sala}</b></span>` : ''}${noAr ? '' : '<span class="semrede">Conectando…</span>'}
+    ${G ? `<span class="sala"><span class="host">${esc(location.host)} · </span>sala<b>${H.sala}</b></span>` : ''}${noAr ? '' : '<span class="semrede">Conectando…</span>'}
     <button class="leve" data-d="pessoas">${ic('quem')}Pessoas</button><button class="leve" data-d="ajustes">${ic('ajustes')}Ajustes</button><button class="leve" data-d="cheia" aria-label="Tela cheia">${ic('cheia')}${G ? '' : 'Tela cheia'}</button>`);
 };
 const cartao = (id, cor, icone, nome, sub, n, tam = '') => `<button class="jogo ${tam}" data-a="${id}" data-cor="${cor}" style="--n:${n}"><i>${ic(icone)}</i><span><b>${esc(nome)}</b><br><small>${sub}</small></span></button>`;
@@ -809,9 +809,9 @@ const inicio = () => {
   const jogosHtml = t
     ? `<div class="tit"><h2>Escolha o tema</h2><button class="leve" data-a="qtd">${H.qtd} perguntas</button><button class="leve" data-a="sair">Voltar</button></div><div class="grade tres ${temas().length % 3 === 2 ? 'oito' : ''}">${temas().map((x, i) => cartao(x.id, COR[x.e], x.e, x.nome, `${x.q.length + x.v.length} ${x.q.length + x.v.length === 1 ? 'pergunta' : 'perguntas'}`, i)).join('')}</div>${H.minhas.length ? '' : '<p class="dica">Dica: em Ajustes, dá para criar perguntas sobre a própria família.</p>'}`
     : `<div class="grade">${MENU.map(([id, e, n, d, , tam], i) => cartao(id, COR[id], e, n, d, i, tam)).join('')}</div>`;
-  return `<div class="inicio"><section class="entrar"><h1>${letreiro(H.festa)}</h1><div class="cartaz"><div><h2>Aponte a câmera e entre!</h2><div class="qr">${qr(link())}</div><p>ou abra <b>${esc(location.host)}</b><br>e digite a sala</p><p class="codigo" aria-label="Sala ${H.sala}">${[...H.sala].map(x => `<i>${x}</i>`).join('')}</p></div></div></section>
+  return `<div class="inicio"><section class="entrar"><h1>${letreiro(H.festa)}</h1><div class="cartaz"><div><h2>Aponte a câmera e entre!</h2><div class="qr">${qr(link())}</div><p style="--h:${location.host.length}">ou digite a sala em<br><b>${esc(location.host)}</b></p><p class="codigo" aria-label="Sala ${H.sala}">${[...H.sala].map(x => `<i>${x}</i>`).join('')}</p></div></div></section>
     <section class="menu">${jogosHtml}</section>
-    <section class="rank"><h2>${ic('trofeu', 'fig')}Ranking</h2><ol>${l.map(p => `<li class="${p.x && lugar(p) === 1 ? 'um' : ''} ${vivo(p) ? '' : 'fora'}"><span class="pos">${p.x ? lugar(p) + 'º' : '·'}</span>${pessoa(p)}<b>${fmt(p.x)}</b></li>`).join('') || '<li class="vazio">Quem entrar aparece aqui</li>'}</ol></section></div>`;
+    <section class="rank"><h2>${ic('trofeu', 'fig')}Ranking</h2><ol>${l.map(p => `<li class="${p.x && lugar(p) === 1 ? 'um' : ''} ${vivo(p) ? '' : 'fora'}"><span class="pos">${p.x ? lugar(p) + 'º' : '·'}</span>${pessoa(p)}<b>${fmt(p.x)}</b></li>`).join('') || '<li class="vazio">Quem entrar aparece aqui</li>'}<li class="demais"></li></ol></section></div>`;
 };
 
 // ---------- troca de cena: a cortina cobre a tela, a página muda por baixo e a cortina sai
@@ -841,16 +841,44 @@ const naoCabe = p => {
   const c = getComputedStyle(p), m = getComputedStyle(q);
   return q.offsetHeight + px(m.marginTop) + px(m.marginBottom) > p.clientHeight - px(c.paddingTop) - px(c.paddingBottom) + 2;
 };
+/** Diminui a letra de um elemento, passo a passo, enquanto ele não couber. */
+const aperta = (el, sobra, min = 0.5) => {
+  el.style.fontSize = '';
+  const t = parseFloat(getComputedStyle(el).fontSize);
+  for (let z = 0.96; z >= min && sobra(); z -= 0.04) el.style.fontSize = `${t * z}px`;
+};
+/** Abertura: o nome encolhe para o painel do QR code caber inteiro, e a lista de pessoas encolhe e depois resume quem ficou de fora. */
+const cabeInicio = p => {
+  const col = p.querySelector('.entrar'), carta = col.querySelector('.cartaz'), h1 = col.querySelector('h1'), nome = h1.firstElementChild, ol = p.querySelector('.rank ol'), demais = ol.lastElementChild;
+  aperta(carta, () => carta.offsetHeight > col.clientHeight * 0.8, 0.6);
+  aperta(nome, () => nome.offsetHeight > h1.clientHeight || nome.scrollWidth > h1.clientWidth + 1, 0.3);
+  const l = [...ol.children].slice(0, -1), sobra = () => ol.scrollHeight > ol.clientHeight + 1;
+  demais.textContent = ''; for (const li of l) li.hidden = false;
+  aperta(ol, sobra, 0.74);
+  for (let n = l.length - 1; n > 0 && sobra(); n--) { l[n].hidden = true; demais.textContent = `e mais ${l.length - n}`; }
+};
+/** Cabeçalho: primeiro sai o endereço, depois a letra diminui, até o nome, o jogo e o código da sala caberem inteiros. */
+const cabeTopo = () => {
+  const t = $('topo'), corta = () => t.scrollWidth > t.clientWidth + 1 || [...t.querySelectorAll('.logo > span, .qual h1')].some(e => e.scrollWidth > e.clientWidth + 1);
+  t.classList.remove('curto'); t.style.fontSize = '';
+  if (innerWidth <= 900 || !H.G || !corta()) return;
+  t.classList.add('curto');
+  aperta(t, corta, 0.6);
+};
 const cabe = () => {
+  cabeTopo();
   const p = $('palco'), h = p.querySelector('.quiz h2'), carta = h?.parentNode;
-  p.style.fontSize = ''; if (h) h.style.fontSize = '';
-  if (innerWidth <= 900) return;
-  for (let z = 0.95; z >= 0.5 && naoCabe(p); z -= 0.05) p.style.fontSize = `${z}em`;
+  p.style.fontSize = '';
+  if (innerWidth <= 900) { for (const el of p.querySelectorAll('[style*=font-size]')) el.style.fontSize = ''; return; }
+  if (p.querySelector('.inicio')) return cabeInicio(p);
+  for (let z = 0.95; z >= 0.4 && naoCabe(p); z -= 0.05) p.style.fontSize = `${z}em`;
   if (!h) return;
-  const t = parseFloat(getComputedStyle(h).fontSize), folga = () => { const c = getComputedStyle(carta); return carta.clientHeight - parseFloat(c.paddingTop) - parseFloat(c.paddingBottom); };
-  for (let z = 0.95; z >= 0.5 && h.offsetHeight > folga(); z -= 0.05) h.style.fontSize = `${t * z}px`;
+  const c = getComputedStyle(carta), folga = parseFloat(c.paddingTop) + parseFloat(c.paddingBottom);
+  aperta(h, () => h.offsetHeight > carta.clientHeight - folga);
 };
 addEventListener('resize', cabe);
+// a letra do programa chega depois da primeira pintura e muda as medidas
+document.fonts?.ready.then(cabe); document.fonts?.addEventListener?.('loadingdone', cabe);
 function desenha() {
   const G = H.G, j = G && jogos[G.m], aqui = G ? G.m : 'menu', antes = onde;
   onde = aqui;
