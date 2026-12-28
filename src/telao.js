@@ -11,9 +11,13 @@ import {
 // O telão é quem manda: guarda jogadores e pontos, aplica as regras e publica o estado para os celulares.
 const novaSala = () => Array.from({ length: 4 }, () => sorteia([...'ABCDEFGHJKLMNPRSTUVXZ'])).join('');
 const H = carrega('aue-telao', {
-  sala: novaSala(), festa: NOME, fam: 'Souza', pl: [], sd: 0, ctl: '', log: [], usadas: {}, minhas: [], bk: 0, dn: -1, G: null,
+  sala: novaSala(), festa: '', pl: [], sd: 0, ctl: '', log: [], usadas: {}, minhas: [], bk: 0, dn: -1, G: null,
   menu: '', qtd: 8, prova: {}, brinde: '', som: true, voz: true, ritmo: 8,
 });
+// antes havia um campo só para a família: vira o nome único
+if (H.fam) { H.festa ||= /^fam[ií]lia\b/i.test(H.fam) ? H.fam : `Família ${H.fam}`; }
+delete H.fam;
+const nossoTema = () => H.festa || 'Nossa família';
 const DUR = { c: 4000, b: 20000, d: 2600, q: 20000, vf: 12000, a: 4500, r: 5500 };
 const vistoEm = new Map();
 const vivo = p => p.bot || Date.now() - (vistoEm.get(p.p) || 0) < 26000;
@@ -48,7 +52,7 @@ const publicaJa = () => {
   clearTimeout(marcado); marcado = 0;
   const G = H.G, j = G && jogos[G.m];
   rede?.publica({
-    m: G?.m || 'espera', festa: H.festa, fam: H.fam, ctl: H.ctl, left: resta(G), pausa: G?.pa != null,
+    m: G?.m || 'espera', festa: H.festa, ctl: H.ctl, left: resta(G), pausa: G?.pa != null,
     pl: H.pl.map(p => ({ i: p.p, n: p.n, e: p.e, x: p.x, sd: p.sd })),
     ac: H.ctl ? acoes().filter(a => !a.tv).map(a => [a.id, a.l, a.p ? 1 : 0, a.i || '']) : [],
     g: j ? j.pub(G) : null,
@@ -391,7 +395,7 @@ const jogos = {
 
   quem: {
     novo: () => ({ m: 'quem', k: novoId().slice(0, 8), t: QUEM[inedito('quem', QUEM.length)[0]], ph: 'q', end: Date.now() + 25000, an: {}, c: {}, w: [], gn: [] }),
-    titulo: G => `Quem é da família ${H.fam}?`,
+    titulo: G => 'Quem é?',
     acts: G => [G.ph === 'q' ? { id: 'mostra', l: 'Mostrar resultado', p: 1 } : { id: 'novo', l: 'Próxima', p: 1 }, volta(G)],
     faz(G, a) { if (a === 'mostra') this.fim(G); if (a === 'novo') { H.G = this.novo(); som.larga(); } },
     fim(G) {
@@ -672,7 +676,7 @@ const jogos = {
 
   // Pódio de uma prova (G.de) ou do ranking geral
   podio: {
-    novo: () => ({ m: 'podio', de: '', tit: `Pódio da família ${H.fam}`, l: lugares(ordem().filter(p => p.x).map(p => ({ i: p.p, k: p.x, v: `${fmt(p.x)} pontos` }))), t0: Date.now(), feito: 0 }),
+    novo: () => ({ m: 'podio', de: '', tit: 'Pódio geral', l: lugares(ordem().filter(p => p.x).map(p => ({ i: p.p, k: p.x, v: `${fmt(p.x)} pontos` }))), t0: Date.now(), feito: 0 }),
     titulo: G => G.tit,
     acts: G => [...(G.de ? [{ id: 'denovo', l: 'Jogar de novo', p: 1 }] : []), { id: 'sair', l: 'Voltar aos jogos' }],
     faz(G, a) { if (a === 'denovo') { H.G = null; paraFesta(); executa(G.de === 'quiz' ? 'temas' : G.de); } },
@@ -699,10 +703,10 @@ const jogos = {
     faz(G, a) { if (a === 'teste') { paraFesta(); Object.assign(G, { end: Date.now() + 10900, foi: false }); } },
     tick(G) {
       const s = Math.ceil((G.end - Date.now()) / 1000);
-      if (s <= 0 && !G.foi) { G.foi = true; som.vitoria(); setTimeout(som.vitoria, 1700); fala(`Feliz ${G.ano}, família ${H.fam}!`); festa($('fx'), true); return muda(); }
+      if (s <= 0 && !G.foi) { G.foi = true; som.vitoria(); setTimeout(som.vitoria, 1700); fala(`Feliz ${G.ano}, ${H.festa || 'família'}!`); festa($('fx'), true); return muda(); }
       if (s > 0 && s !== G.s) { G.s = s; if (s <= 10) som.tique(); const el = $('vt'); if (el) { el.innerHTML = emCasas(s <= 10 ? String(s) : falta(s)); el.className = s <= 10 ? 'ultimos' : ''; } }
     },
-    html: G => `<div class="meio virada"><h2>${G.foi ? `Feliz Ano Novo, família ${esc(H.fam)}!` : `Falta pouco para ${G.ano}`}</h2><b id="vt">${G.foi ? G.ano : ''}</b></div>`,
+    html: G => `<div class="meio virada"><h2>${G.foi ? `Feliz Ano Novo, ${esc(H.festa || 'família')}!` : `Falta pouco para ${G.ano}`}</h2><b id="vt">${G.foi ? G.ano : ''}</b></div>`,
     pub: G => ({ ano: G.ano, foi: G.foi }),
   },
 };
@@ -727,7 +731,7 @@ const MENU = [
 const temas = () => {
   const l = TEMAS.map((t, i) => ({ id: 'tema:' + i, ...t }));
   l.unshift({ id: 'tema:x', nome: 'Tudo misturado', e: 'misturado', q: TEMAS.flatMap(t => t.q), v: TEMAS.flatMap(t => t.v) });
-  if (H.minhas.length) l.unshift({ id: 'tema:m', nome: `Família ${H.fam}`, e: 'familia', q: H.minhas.filter(q => q.length > 2), v: H.minhas.filter(q => q.length === 2) });
+  if (H.minhas.length) l.unshift({ id: 'tema:m', nome: nossoTema(), e: 'familia', q: H.minhas.filter(q => q.length > 2), v: H.minhas.filter(q => q.length === 2) });
   return l;
 };
 const acoes = () => {
@@ -763,8 +767,8 @@ const link = () => `${location.origin}/?s=${H.sala}${sufixoLocal}`;
 const qr = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); };
 const topo = () => {
   const G = H.G, j = G && jogos[G.m];
-  document.title = `${H.festa} · Telão`;
-  poe($('topo'), `${marca(H.festa)}${G ? ic(j.icone?.(G) || G.m, 'tico') : ''}<h1>${esc(j ? j.titulo(G) : `Família ${H.fam}`)}</h1><span class="info">${esc(j ? j.info(G) : '')}</span>
+  document.title = `${H.festa || NOME} · Telão`;
+  poe($('topo'), `${marca(H.festa)}${G ? ic(j.icone?.(G) || G.m, 'tico') : ''}<h1>${esc(j ? j.titulo(G) : '')}</h1><span class="info">${esc(j ? j.info(G) : '')}</span>
     ${G ? `<span class="sala">${esc(location.host)} · sala <b>${H.sala}</b></span>` : ''}${noAr ? '' : '<span class="semrede">Conectando…</span>'}
     <button class="leve" data-d="pessoas">Pessoas</button><button class="leve" data-d="ajustes">Ajustes</button><button class="leve" data-d="cheia">Tela cheia</button>`);
 };
@@ -842,8 +846,7 @@ let tipoNovo = 'm';
 function dlgAjustes() {
   const u = H.log.at(-1);
   abre(`<h2>Ajustes</h2>
-    <label>Nome da festa<input id="festa" maxlength="30" value="${esc(H.festa)}" placeholder="Ex.: Virada dos Souza" autocomplete="off"></label><p>Aparece no telão e no celular de todo mundo.</p>
-    <label>Nome da família<input id="fam" maxlength="24" value="${esc(H.fam)}" autocomplete="off"></label>
+    <label>Nome<input id="festa" maxlength="30" value="${esc(H.festa)}" placeholder="Ex.: Família Souza" autocomplete="off"></label><p>Aparece no telão e no celular de todo mundo. Vazio, fica “${NOME}”.</p>
     <div class="linha"><button class="${H.som ? '' : 'leve'}" data-x="som">Som ${H.som ? 'ligado' : 'desligado'}</button><button class="${H.voz ? '' : 'leve'}" data-x="voz">Voz ${H.voz ? 'ligada' : 'desligada'}</button>
     <label class="lado">Pedra do bingo a cada<select id="rit">${[5, 8, 12].map(n => `<option value="${n}" ${n === H.ritmo ? 'selected' : ''}>${n} segundos</option>`).join('')}</select></label></div>
     <h3>Perguntas da família</h3><p>Viram um tema próprio no quiz. Ficam guardadas só neste computador.</p>
@@ -853,14 +856,13 @@ function dlgAjustes() {
     const [a, i] = x.split(':');
     if (a === 'som') somLigado(H.som = !H.som);
     if (a === 'voz') vozLigada(H.voz = !H.voz);
-    if (a === 'apaga') { H.minhas.splice(+i, 1); delete H.usadas[`qFamília ${H.fam}`]; delete H.usadas[`vFamília ${H.fam}`]; }
+    if (a === 'apaga') { H.minhas.splice(+i, 1); delete H.usadas[`q${nossoTema()}`]; delete H.usadas[`v${nossoTema()}`]; }
     if (a === 'desfaz') { const l = H.log.pop(); for (const [p, v] of Object.entries(l.g)) { const q = acha(p); if (q) q.x -= v; } }
     if (a === 'zera') return certeza(b, () => { H.pl.forEach(p => { p.x = 0; }); H.log = []; muda(); dlgAjustes(); });
     if (a === 'sala') return certeza(b, () => { Object.assign(H, { sala: novaSala(), pl: [], log: [], ctl: '', G: null, menu: '' }); conecta(); muda(); dlg.close(); });
     muda(); dlgAjustes();
   });
-  $('festa').onchange = e => { e.target.value = H.festa = e.target.value.trim() || NOME; muda(); };
-  $('fam').onchange = e => { H.fam = e.target.value.trim() || 'Souza'; muda(); };
+  $('festa').onchange = e => { e.target.value = H.festa = e.target.value.trim(); muda(); };
   $('rit').onchange = e => { H.ritmo = +e.target.value; muda(); };
   $('fq').elements.tipo.onchange = e => { tipoNovo = e.target.value; dlgAjustes(); $('fq').elements.t.focus(); };
   $('fq').onsubmit = e => {

@@ -28,7 +28,7 @@ const aviso = t => { const m = $('msg'); if (m) m.textContent = t; };
 const abertura = () => `<section class="capa"><h1>${marca()}</h1><p class="sub">O show de jogos da família</p></section>
   <form class="cartao" id="fs"><h2>Entrar numa sala</h2><label>Código que está no telão<input id="cod" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" class="cod" placeholder="ABCD"></label><button>Entrar</button></form>
   <div class="cartao"><h2>Vai mostrar na TV?</h2><p>Abra o telão no computador ligado à TV ou ao projetor. A família entra pelo QR code.</p><a class="botao leve" href="/telao">Abrir o telão</a></div>`;
-const capa = () => `<h1>${marca(S.festa)}</h1><p class="sub">Família ${esc(S.fam)} · sala ${sala}</p>`;
+const capa = () => `<h1>${marca(S.festa)}</h1><p class="sub">Sala ${sala}</p>`;
 const ficha = () => `<section class="capa" id="capa"></section>
   <form class="cartao" id="fn"><label>Seu nome<input id="nome" maxlength="16" autocomplete="off" value="${esc(P.n)}"></label><fieldset><legend>Escolha seu personagem</legend><div class="avs">${AVATARES.map(a => `<button type="button" data-av="${a}" aria-label="${a}" aria-pressed="${a === P.e}">${medalha(a)}</button>`).join('')}</div></fieldset><button>Entrar no jogo</button></form>`;
 const espera = (t, extra = '', icone = '') => `<div class="cartao centro">${icone ? ic(icone, 'grande') : ''}<h2>${esc(t)}</h2>${extra}</div>`;
@@ -236,7 +236,7 @@ const telas = {
     },
     muda(g, a) { if (g.feito && a && !a.feito && g.l.some(x => x.pos === 1 && (x.i === EU || x.g?.includes(EU)))) vibra([100, 50, 100, 50, 300]); },
   },
-  virada: { html: g => espera(g.foi ? `Feliz Ano Novo, família ${S.fam}!` : `Falta pouco para ${g.ano}`, `<b id="vt" class="gigante">${g.foi ? g.ano : ''}</b>`), muda(g, a) { if (g.foi && a && !a.foi) vibra([200, 100, 200, 100, 400]); } },
+  virada: { html: g => espera(g.foi ? `Feliz Ano Novo, ${S.festa || 'família'}!` : `Falta pouco para ${g.ano}`, `<b id="vt" class="gigante">${g.foi ? g.ano : ''}</b>`), muda(g, a) { if (g.foi && a && !a.foi) vibra([200, 100, 200, 100, 400]); } },
 };
 
 // ---------- quadro de desenho

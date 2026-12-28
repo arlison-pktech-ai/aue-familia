@@ -38,11 +38,11 @@ export const REACOES = ['festa', 'palmas', 'coracao', 'raio', 'fogo'];
 export const ic = (n, c = '') => (ICONES[n] ? `<svg class="ic ${c}" viewBox="0 0 512 512" aria-hidden="true">${ICONES[n]}</svg>` : '');
 /** Medalhão do jogador. */
 export const medalha = e => { const i = Math.max(0, AVATARES.indexOf(e)); return `<span class="av v${i % 5}">${ic(AVATARES[i])}</span>`; };
-/** Nome da festa enquanto ninguém escolhe outro nos ajustes do telão. */
+/** Nome que aparece enquanto o campo dos ajustes do telão está vazio. */
 export const NOME = 'Brinde';
 const TACAS = '<svg viewBox="8 2 48 54" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 21.5L29 17.6 29.8 31.5a7 7 0 0 1-12.5 3.400zM24.5 38.200L28.300 52.500M22.500 54L34 51M49.500 21.500L35 17.600 34.200 31.500a7 7 0 0 0 12.500 3.400zM39.500 38.200L35.700 52.500M41.500 54L30 51M32 5v6M22.500 7.500l2.500 4.500M41.500 7.500L39 12"/><path stroke="none" fill="currentColor" d="M16.500 27.500l12.900-3.400.4 7.400a7 7 0 0 1-12.500 3.400zM47.500 27.500l-12.900-3.400-.4 7.400a7 7 0 0 0 12.500 3.400z"/></svg>';
 /** Marca: duas taças e o nome da festa, em letra menor quando o nome é comprido. */
-export const marca = (n = NOME) => `<span class="logo ${n.length > 20 ? 'n3' : n.length > 11 ? 'n2' : ''}">${TACAS}<span>${esc(n)}</span></span>`;
+export const marca = n => { n ||= NOME; return `<span class="logo ${n.length > 20 ? 'n3' : n.length > 11 ? 'n2' : ''}">${TACAS}<span>${esc(n)}</span></span>`; };
 export const LETRAS = 'ABCD';
 export const relogio = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 /** Um espaço fixo por algarismo, para a contagem não tremer. */
