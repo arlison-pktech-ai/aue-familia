@@ -5,6 +5,8 @@ O show de jogos da família: o jogo aparece na TV e cada pessoa responde no pró
 - `/telao`: abre no computador ligado à TV ou ao projetor. É quem guarda os jogadores e os pontos (no próprio navegador).
 - `/?s=ABCD`: celular dos jogadores. O QR code do telão já leva para a sala certa.
 
+O nome da festa é escolhido em Ajustes, no telão; "Brinde" é só o nome inicial.
+
 Jogos: quiz, bingo, desenho, imagem e ação (mímica em times), stop, na mosca, quem é?, loteria, pódio e contagem da virada.
 
 ## Como funciona

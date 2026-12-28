@@ -5,13 +5,13 @@ import { TEMAS, MOSCA, DESENHOS, QUEM, BARALHOS, CATEGORIAS } from './conteudo.j
 import { som, fala, festa, paraFesta, somLigado, vozLigada } from './festa.js';
 import {
   $, esc, fmt, sorteia, embaralha, novoId, lista, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, emCasas,
-  BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou, cifra, TIMES, ic, medalha, LOGO, proximaVirada, APOSTAS, valorAposta, sinal, LETRAS_STOP, chaveStop, valeStop,
+  BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou, cifra, TIMES, ic, medalha, marca, NOME, proximaVirada, APOSTAS, valorAposta, sinal, LETRAS_STOP, chaveStop, valeStop,
 } from './comum.js';
 
 // O telão é quem manda: guarda jogadores e pontos, aplica as regras e publica o estado para os celulares.
 const novaSala = () => Array.from({ length: 4 }, () => sorteia([...'ABCDEFGHJKLMNPRSTUVXZ'])).join('');
 const H = carrega('aue-telao', {
-  sala: novaSala(), fam: 'Souza', pl: [], sd: 0, ctl: '', log: [], usadas: {}, minhas: [], bk: 0, dn: -1, G: null,
+  sala: novaSala(), festa: NOME, fam: 'Souza', pl: [], sd: 0, ctl: '', log: [], usadas: {}, minhas: [], bk: 0, dn: -1, G: null,
   menu: '', qtd: 8, prova: {}, brinde: '', som: true, voz: true, ritmo: 8,
 });
 const DUR = { c: 4000, b: 20000, d: 2600, q: 20000, vf: 12000, a: 4500, r: 5500 };
@@ -48,7 +48,7 @@ const publicaJa = () => {
   clearTimeout(marcado); marcado = 0;
   const G = H.G, j = G && jogos[G.m];
   rede?.publica({
-    m: G?.m || 'espera', fam: H.fam, ctl: H.ctl, left: resta(G), pausa: G?.pa != null,
+    m: G?.m || 'espera', festa: H.festa, fam: H.fam, ctl: H.ctl, left: resta(G), pausa: G?.pa != null,
     pl: H.pl.map(p => ({ i: p.p, n: p.n, e: p.e, x: p.x, sd: p.sd })),
     ac: H.ctl ? acoes().filter(a => !a.tv).map(a => [a.id, a.l, a.p ? 1 : 0, a.i || '']) : [],
     g: j ? j.pub(G) : null,
@@ -763,7 +763,8 @@ const link = () => `${location.origin}/?s=${H.sala}${sufixoLocal}`;
 const qr = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); };
 const topo = () => {
   const G = H.G, j = G && jogos[G.m];
-  poe($('topo'), `<span class="logo">${LOGO}</span>${G ? ic(j.icone?.(G) || G.m, 'tico') : ''}<h1>${esc(j ? j.titulo(G) : `Família ${H.fam}`)}</h1><span class="info">${esc(j ? j.info(G) : '')}</span>
+  document.title = `${H.festa} · Telão`;
+  poe($('topo'), `${marca(H.festa)}${G ? ic(j.icone?.(G) || G.m, 'tico') : ''}<h1>${esc(j ? j.titulo(G) : `Família ${H.fam}`)}</h1><span class="info">${esc(j ? j.info(G) : '')}</span>
     ${G ? `<span class="sala">${esc(location.host)} · sala <b>${H.sala}</b></span>` : ''}${noAr ? '' : '<span class="semrede">Conectando…</span>'}
     <button class="leve" data-d="pessoas">Pessoas</button><button class="leve" data-d="ajustes">Ajustes</button><button class="leve" data-d="cheia">Tela cheia</button>`);
 };
@@ -841,6 +842,7 @@ let tipoNovo = 'm';
 function dlgAjustes() {
   const u = H.log.at(-1);
   abre(`<h2>Ajustes</h2>
+    <label>Nome da festa<input id="festa" maxlength="30" value="${esc(H.festa)}" placeholder="Ex.: Virada dos Souza" autocomplete="off"></label><p>Aparece no telão e no celular de todo mundo.</p>
     <label>Nome da família<input id="fam" maxlength="24" value="${esc(H.fam)}" autocomplete="off"></label>
     <div class="linha"><button class="${H.som ? '' : 'leve'}" data-x="som">Som ${H.som ? 'ligado' : 'desligado'}</button><button class="${H.voz ? '' : 'leve'}" data-x="voz">Voz ${H.voz ? 'ligada' : 'desligada'}</button>
     <label class="lado">Pedra do bingo a cada<select id="rit">${[5, 8, 12].map(n => `<option value="${n}" ${n === H.ritmo ? 'selected' : ''}>${n} segundos</option>`).join('')}</select></label></div>
@@ -857,6 +859,7 @@ function dlgAjustes() {
     if (a === 'sala') return certeza(b, () => { Object.assign(H, { sala: novaSala(), pl: [], log: [], ctl: '', G: null, menu: '' }); conecta(); muda(); dlg.close(); });
     muda(); dlgAjustes();
   });
+  $('festa').onchange = e => { e.target.value = H.festa = e.target.value.trim() || NOME; muda(); };
   $('fam').onchange = e => { H.fam = e.target.value.trim() || 'Souza'; muda(); };
   $('rit').onchange = e => { H.ritmo = +e.target.value; muda(); };
   $('fq').elements.tipo.onchange = e => { tipoNovo = e.target.value; dlgAjustes(); $('fq').elements.t.focus(); };

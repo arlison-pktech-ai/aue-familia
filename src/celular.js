@@ -2,7 +2,7 @@ import './estilo.css';
 import { celular as abreRede } from './rede.js';
 import {
   $, esc, fmt, novoId, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, emCasas, sorteia,
-  cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, decifra, TIMES, ic, medalha, LOGO, APOSTAS, valorAposta, sinal, valeStop,
+  cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, decifra, TIMES, ic, medalha, marca, NOME, APOSTAS, valorAposta, sinal, valeStop,
 } from './comum.js';
 
 const URLP = new URLSearchParams(location.search);
@@ -25,10 +25,11 @@ const vibra = p => { try { navigator.vibrate?.(p); } catch { /* sem vibração *
 const aviso = t => { const m = $('msg'); if (m) m.textContent = t; };
 
 // ---------- entrada
-const abertura = () => `<section class="capa"><h1 class="logo">${LOGO}</h1><p class="sub">O show de jogos da família</p></section>
+const abertura = () => `<section class="capa"><h1>${marca()}</h1><p class="sub">O show de jogos da família</p></section>
   <form class="cartao" id="fs"><h2>Entrar numa sala</h2><label>Código que está no telão<input id="cod" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" class="cod" placeholder="ABCD"></label><button>Entrar</button></form>
   <div class="cartao"><h2>Vai mostrar na TV?</h2><p>Abra o telão no computador ligado à TV ou ao projetor. A família entra pelo QR code.</p><a class="botao leve" href="/telao">Abrir o telão</a></div>`;
-const ficha = () => `<section class="capa"><h1 class="logo">${LOGO}</h1><p class="sub">Família ${esc(S.fam)} · sala ${sala}</p></section>
+const capa = () => `<h1>${marca(S.festa)}</h1><p class="sub">Família ${esc(S.fam)} · sala ${sala}</p>`;
+const ficha = () => `<section class="capa" id="capa"></section>
   <form class="cartao" id="fn"><label>Seu nome<input id="nome" maxlength="16" autocomplete="off" value="${esc(P.n)}"></label><fieldset><legend>Escolha seu personagem</legend><div class="avs">${AVATARES.map(a => `<button type="button" data-av="${a}" aria-label="${a}" aria-pressed="${a === P.e}">${medalha(a)}</button>`).join('')}</div></fieldset><button>Entrar no jogo</button></form>`;
 const espera = (t, extra = '', icone = '') => `<div class="cartao centro">${icone ? ic(icone, 'grande') : ''}<h2>${esc(t)}</h2>${extra}</div>`;
 
@@ -258,7 +259,8 @@ function pinta() {
   if (!sala) { poe($('app'), abertura()); return; }
   if (!S) { poe($('app'), espera(`Procurando a sala ${sala}…`, '<p id="msg"></p><a class="botao leve" href="/">Digitar outro código</a>')); return; }
   const u = eu();
-  poe($('cab'), u ? `<span class="logo">${LOGO}</span><span class="quem">${medalha(u.e)} ${esc(u.n)}</span><b>${fmt(u.x)}</b>` : '');
+  document.title = S.festa || NOME;
+  poe($('cab'), u ? `${marca(S.festa)}<span class="quem">${medalha(u.e)} ${esc(u.n)}</span><b>${fmt(u.x)}</b>` : '');
   $('rea').hidden = !u;
   const manda = u && S.ctl === EU && S.ac.length;
   $('ctl').hidden = !manda;
@@ -266,7 +268,7 @@ function pinta() {
   if (!u) {
     if (Date.now() - pedindo < 4000) poe($('app'), espera('Entrando no jogo…'));
     // a ficha muda conforme a pessoa digita: recriá-la tiraria o foco e fecharia o teclado
-    else if (!$('fn')) poe($('app'), ficha());
+    else { if (!$('fn')) poe($('app'), ficha()); poe($('capa'), capa()); }
     return;
   }
   const t = telas[S.m];
