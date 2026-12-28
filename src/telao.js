@@ -4,8 +4,8 @@ import { telao as abreRede, sufixoLocal } from './rede.js';
 import { TEMAS, MOSCA, DESENHOS, QUEM, BARALHOS, CATEGORIAS } from './conteudo.js';
 import { som, fala, festa, paraFesta, somLigado, vozLigada } from './festa.js';
 import {
-  $, esc, fmt, sorteia, embaralha, novoId, lista, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta,
-  BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou, cifra, TIMES, ic, medalha, proximaVirada, APOSTAS, valorAposta, sinal, LETRAS_STOP, chaveStop, valeStop,
+  $, esc, fmt, sorteia, embaralha, novoId, lista, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, emCasas,
+  BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou, cifra, TIMES, ic, medalha, LOGO, proximaVirada, APOSTAS, valorAposta, sinal, LETRAS_STOP, chaveStop, valeStop,
 } from './comum.js';
 
 // O telão é quem manda: guarda jogadores e pontos, aplica as regras e publica o estado para os celulares.
@@ -217,7 +217,7 @@ const jogos = {
 
   bingo: {
     novo: () => ({ m: 'bingo', k: ++H.bk, vale: 'l', n: [], auto: false, nx: 0, w: {}, cl: '', fim: false }),
-    titulo: G => `Bingo · vale ${VALE[G.vale]}${H.brinde ? ` · brinde: ${H.brinde}` : ''}`,
+    titulo: G => `Bingo · vale ${VALE[G.vale]}${H.brinde ? ` · prêmio: ${H.brinde}` : ''}`,
     acts(G) {
       const r = [];
       if (!G.fim) {
@@ -225,7 +225,7 @@ const jogos = {
         if (!G.n.length) r.push({ id: 'vale', l: `Mudar para ${VALE[{ l: 'q', q: 'c', c: 'l' }[G.vale]]}` });
       }
       if (G.n.length) r.push({ id: 'novo', l: 'Novo bingo' });
-      return [...r, ...(G.fim ? [] : [{ id: 'brinde', l: H.brinde ? 'Trocar brinde' : 'Definir brinde', tv: 1 }]), { ...volta(G), p: G.fim }];
+      return [...r, ...(G.fim ? [] : [{ id: 'brinde', l: H.brinde ? 'Trocar prêmio' : 'Definir prêmio', tv: 1 }]), { ...volta(G), p: G.fim }];
     },
     faz(G, a) {
       if (a === 'auto') { G.auto = !G.auto; if (G.auto) this.tira(G); }
@@ -340,10 +340,10 @@ const jogos = {
 
   loteria: {
     novo: () => ({ m: 'loteria', k: novoId().slice(0, 8), ph: 'e', tk: {}, n: [], w: [], em: null, auto: false, nx: 0 }),
-    titulo: () => `Loteria da família${H.brinde ? ` · brinde: ${H.brinde}` : ''}`,
+    titulo: () => `Loteria da família${H.brinde ? ` · prêmio: ${H.brinde}` : ''}`,
     acts: G => [
       ...(G.ph === 'e' ? [{ id: 'sorteia', l: 'Encerrar apostas e sortear', p: 1 }] : G.ph === 's' ? [{ id: 'auto', l: G.auto ? 'Pausar' : 'Continuar' }, { id: 'bolinha', l: 'Próxima bolinha', p: 1 }] : [{ id: 'novo', l: 'Nova loteria' }]),
-      ...(G.ph === 'f' ? [] : [{ id: 'brinde', l: H.brinde ? 'Trocar brinde' : 'Definir brinde', tv: 1 }]), { ...volta(G), p: G.ph === 'f' }],
+      ...(G.ph === 'f' ? [] : [{ id: 'brinde', l: H.brinde ? 'Trocar prêmio' : 'Definir prêmio', tv: 1 }]), { ...volta(G), p: G.ph === 'f' }],
     faz(G, a) {
       if (a === 'sorteia') { if (!Object.keys(G.tk).length) return avisa('Ninguém apostou ainda.'); G.ph = 's'; G.auto = true; G.nx = Date.now() + 1500; }
       if (a === 'auto') { G.auto = !G.auto; G.nx = Date.now(); }
@@ -700,7 +700,7 @@ const jogos = {
     tick(G) {
       const s = Math.ceil((G.end - Date.now()) / 1000);
       if (s <= 0 && !G.foi) { G.foi = true; som.vitoria(); setTimeout(som.vitoria, 1700); fala(`Feliz ${G.ano}, família ${H.fam}!`); festa($('fx'), true); return muda(); }
-      if (s > 0 && s !== G.s) { G.s = s; if (s <= 10) som.tique(); const el = $('vt'); if (el) { el.textContent = s <= 10 ? s : falta(s); el.className = s <= 10 ? 'ultimos' : ''; } }
+      if (s > 0 && s !== G.s) { G.s = s; if (s <= 10) som.tique(); const el = $('vt'); if (el) { el.innerHTML = emCasas(s <= 10 ? String(s) : falta(s)); el.className = s <= 10 ? 'ultimos' : ''; } }
     },
     html: G => `<div class="meio virada"><h2>${G.foi ? `Feliz Ano Novo, família ${esc(H.fam)}!` : `Falta pouco para ${G.ano}`}</h2><b id="vt">${G.foi ? G.ano : ''}</b></div>`,
     pub: G => ({ ano: G.ano, foi: G.foi }),
@@ -763,7 +763,7 @@ const link = () => `${location.origin}/?s=${H.sala}${sufixoLocal}`;
 const qr = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); };
 const topo = () => {
   const G = H.G, j = G && jogos[G.m];
-  poe($('topo'), `<span class="logo">Auê</span>${G ? ic(j.icone?.(G) || G.m, 'tico') : ''}<h1>${esc(j ? j.titulo(G) : `Família ${H.fam}`)}</h1><span class="info">${esc(j ? j.info(G) : '')}</span>
+  poe($('topo'), `<span class="logo">${LOGO}</span>${G ? ic(j.icone?.(G) || G.m, 'tico') : ''}<h1>${esc(j ? j.titulo(G) : `Família ${H.fam}`)}</h1><span class="info">${esc(j ? j.info(G) : '')}</span>
     ${G ? `<span class="sala">${esc(location.host)} · sala <b>${H.sala}</b></span>` : ''}${noAr ? '' : '<span class="semrede">Conectando…</span>'}
     <button class="leve" data-d="pessoas">Pessoas</button><button class="leve" data-d="ajustes">Ajustes</button><button class="leve" data-d="cheia">Tela cheia</button>`);
 };
@@ -832,7 +832,7 @@ function dlgPessoas() {
 }
 
 function dlgBrinde() {
-  abre(`<h2>Qual é o brinde?</h2><form id="fb"><input id="ib" maxlength="40" value="${esc(H.brinde)}" placeholder="Ex.: uma caixa de bombom" autocomplete="off"><button>Guardar</button></form>`, () => {});
+  abre(`<h2>Qual é o prêmio?</h2><form id="fb"><input id="ib" maxlength="40" value="${esc(H.brinde)}" placeholder="Ex.: uma caixa de bombom" autocomplete="off"><button>Guardar</button></form>`, () => {});
   $('fb').onsubmit = e => { e.preventDefault(); H.brinde = $('ib').value.trim(); dlg.close(); muda(); };
   $('ib').focus();
 }

@@ -1,4 +1,4 @@
-# Auê
+# Brinde
 
 O show de jogos da família: o jogo aparece na TV e cada pessoa responde no próprio celular.
 
@@ -29,5 +29,8 @@ Para testar sem internet, em abas do mesmo navegador: `/telao?local` e `/?s=CÓD
 
 As perguntas ficam em `src/conteudo.js`. O endereço e a chave publicável do Supabase ficam em `src/config.js` e podem ser
 trocados por `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`.
+
+O visual é uma noite de Réveillon: as cores ficam no começo de `src/estilo.css` e o céu com fogos é gerado por `scripts/fogos.mjs`.
+O repositório, o projeto do Supabase e as chaves salvas no navegador continuam com o nome antigo, `aue`, para ninguém perder pontos.
 
 Ícones: [game-icons.net](https://game-icons.net), por Lorc, Delapouite e colaboradores, licença CC BY 3.0. Para trocar, veja `scripts/icones.mjs`.

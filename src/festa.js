@@ -1,6 +1,6 @@
 // Sons, voz, confete e fogos do telão.
 const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const CONFETE = ['#ffc928', '#ee5a2a', '#ff8fb8', '#fff4dc', '#17916a'];
+const CONFETE = ['#f0cd7a', '#f0cd7a', '#fff6e3', '#f3a6b4', '#cfd6ee'];
 let ac, ligado = true, voz = true;
 export const somLigado = v => { ligado = v; if (!v) globalThis.speechSynthesis?.cancel(); };
 export const vozLigada = v => { voz = v; if (!v) globalThis.speechSynthesis?.cancel(); };
@@ -60,7 +60,7 @@ export const festa = (cv, fogos) => {
       p.x += p.u; p.y += p.v;
       x.fillStyle = p.c;
       if (fogos) { p.v += 0.05; p.u *= 0.985; x.globalAlpha = p.l / p.m; x.fillRect(p.x, p.y, 4, 4); }
-      else { p.g += 0.08; x.save(); x.translate(p.x, p.y); x.rotate(p.g); x.beginPath(); x.moveTo(-7, -9); x.lineTo(7, -9); x.lineTo(7, 9); x.lineTo(0, 3); x.lineTo(-7, 9); x.fill(); x.restore(); }
+      else { p.g += 0.08; x.save(); x.translate(p.x, p.y); x.rotate(p.g); x.scale(1, Math.cos(p.g * 2.3)); x.fillRect(-4, -8, 8, 16); x.restore(); }
     }
     x.globalAlpha = 1;
     if (fogos || t < 260 || ps.length) requestAnimationFrame(quadro);

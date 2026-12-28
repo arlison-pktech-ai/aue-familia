@@ -1,8 +1,8 @@
 import './estilo.css';
 import { celular as abreRede } from './rede.js';
 import {
-  $, esc, fmt, novoId, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, sorteia,
-  cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, decifra, TIMES, ic, medalha, APOSTAS, valorAposta, sinal, valeStop,
+  $, esc, fmt, novoId, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, emCasas, sorteia,
+  cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, decifra, TIMES, ic, medalha, LOGO, APOSTAS, valorAposta, sinal, valeStop,
 } from './comum.js';
 
 const URLP = new URLSearchParams(location.search);
@@ -25,10 +25,10 @@ const vibra = p => { try { navigator.vibrate?.(p); } catch { /* sem vibração *
 const aviso = t => { const m = $('msg'); if (m) m.textContent = t; };
 
 // ---------- entrada
-const abertura = () => `<section class="capa"><h1 class="logo">Auê</h1><p class="sub">O show de jogos da família</p></section>
+const abertura = () => `<section class="capa"><h1 class="logo">${LOGO}</h1><p class="sub">O show de jogos da família</p></section>
   <form class="cartao" id="fs"><h2>Entrar numa sala</h2><label>Código que está no telão<input id="cod" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" class="cod" placeholder="ABCD"></label><button>Entrar</button></form>
   <div class="cartao"><h2>Vai mostrar na TV?</h2><p>Abra o telão no computador ligado à TV ou ao projetor. A família entra pelo QR code.</p><a class="botao leve" href="/telao">Abrir o telão</a></div>`;
-const ficha = () => `<section class="capa"><h1 class="logo">Auê</h1><p class="sub">Família ${esc(S.fam)} · sala ${sala}</p></section>
+const ficha = () => `<section class="capa"><h1 class="logo">${LOGO}</h1><p class="sub">Família ${esc(S.fam)} · sala ${sala}</p></section>
   <form class="cartao" id="fn"><label>Seu nome<input id="nome" maxlength="16" autocomplete="off" value="${esc(P.n)}"></label><fieldset><legend>Escolha seu personagem</legend><div class="avs">${AVATARES.map(a => `<button type="button" data-av="${a}" aria-label="${a}" aria-pressed="${a === P.e}">${medalha(a)}</button>`).join('')}</div></fieldset><button>Entrar no jogo</button></form>`;
 const espera = (t, extra = '', icone = '') => `<div class="cartao centro">${icone ? ic(icone, 'grande') : ''}<h2>${esc(t)}</h2>${extra}</div>`;
 
@@ -78,7 +78,7 @@ const telas = {
       const n = eu().sd * 1000 + g.k;
       if (P.marcas?.c !== n) { P.marcas = { c: n, m: [] }; salva(); }
       const m = P.marcas.m, at = g.n.at(-1);
-      return `<div class="cartao bingo"><p class="fio">Vale ${VALE[g.vale]}${g.brinde ? ` · brinde: ${esc(g.brinde)}` : ''}</p>
+      return `<div class="cartao bingo"><p class="fio">Vale ${VALE[g.vale]}${g.brinde ? ` · prêmio: ${esc(g.brinde)}` : ''}</p>
         <div class="saiu"><div class="bola ${at ? 'c' + Math.floor((at - 1) / 15) : ''}">${pedra(at)}</div><p>${g.n.length ? `Antes: ${g.n.slice(-5, -1).reverse().join(', ') || '–'}` : 'Cartela pronta. Boa sorte!'}</p></div>
         <div class="cartela">${cabecaBingo}${cartela(n).map(x => (x ? `<button data-n="${x}" class="${m.includes(x) ? 'on' : ''}" aria-pressed="${m.includes(x)}">${x}</button>` : `<span class="on">${ic('estrela')}</span>`)).join('')}</div>
         <button class="grita" data-g="1" ${g.w.includes(EU) || g.fim ? 'disabled' : ''}>BINGO!</button><p class="msg" id="msg" aria-live="polite"></p></div>`;
@@ -189,7 +189,7 @@ const telas = {
       const nums = `<div class="nb">${T.n.map(n => `<i class="${g.n.includes(n) ? 'on' : ''}">${n}</i>`).join('')}</div>`;
       if (g.ph === 'e') {
         return T.ok ? `<div class="cartao centro"><h2>Aposta feita. Boa sorte!</h2>${nums}<button class="leve" data-l="muda">Mudar números</button></div>`
-          : `<div class="cartao"><h2>Escolha ${LOT_N} números</h2><p>Você marcou ${T.n.length}.${g.brinde ? ` Brinde: ${esc(g.brinde)}.` : ''}</p><div class="volante">${Array.from({ length: LOT_MAX }, (_, i) => `<button data-n="${i + 1}" class="${T.n.includes(i + 1) ? 'on' : ''}" aria-pressed="${T.n.includes(i + 1)}">${i + 1}</button>`).join('')}</div><button data-l="manda" ${T.n.length === LOT_N ? '' : 'disabled'}>Apostar</button><button class="leve" data-l="sorte">Surpresinha</button></div>`;
+          : `<div class="cartao"><h2>Escolha ${LOT_N} números</h2><p>Você marcou ${T.n.length}.${g.brinde ? ` Prêmio: ${esc(g.brinde)}.` : ''}</p><div class="volante">${Array.from({ length: LOT_MAX }, (_, i) => `<button data-n="${i + 1}" class="${T.n.includes(i + 1) ? 'on' : ''}" aria-pressed="${T.n.includes(i + 1)}">${i + 1}</button>`).join('')}</div><button data-l="manda" ${T.n.length === LOT_N ? '' : 'disabled'}>Apostar</button><button class="leve" data-l="sorte">Surpresinha</button></div>`;
       }
       if (!foi) return espera('O sorteio começou sem a sua aposta', '<p>Entre na próxima!</p>');
       if (g.ph === 's') return espera(`Você tem ${ac}`, nums + `<p>Saíram: ${g.n.join(', ') || '…'}</p>`);
@@ -258,7 +258,7 @@ function pinta() {
   if (!sala) { poe($('app'), abertura()); return; }
   if (!S) { poe($('app'), espera(`Procurando a sala ${sala}…`, '<p id="msg"></p><a class="botao leve" href="/">Digitar outro código</a>')); return; }
   const u = eu();
-  poe($('cab'), u ? `<span class="logo">Auê</span><span class="quem">${medalha(u.e)} ${esc(u.n)}</span><b>${fmt(u.x)}</b>` : '');
+  poe($('cab'), u ? `<span class="logo">${LOGO}</span><span class="quem">${medalha(u.e)} ${esc(u.n)}</span><b>${fmt(u.x)}</b>` : '');
   $('rea').hidden = !u;
   const manda = u && S.ctl === EU && S.ac.length;
   $('ctl').hidden = !manda;
@@ -282,7 +282,7 @@ function relogios() {
   const l = Math.max(0, fim - Date.now()), s = Math.ceil(l / 1000), tm = $('tm'), b = $('bar'), v = $('vt');
   if (tm) tm.textContent = S.m === 'desenho' ? relogio(s) : s;
   if (b) b.style.width = l / (S.g?.dur || 20000) * 100 + '%';
-  if (v && S.g && !S.g.foi) v.textContent = s <= 10 ? s : falta(s);
+  if (v && S.g && !S.g.foi) { v.style.fontSize = s <= 10 ? '38vw' : ''; poe(v, emCasas(s <= 10 ? String(s) : falta(s))); }
 }
 setInterval(relogios, 100);
 

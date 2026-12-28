@@ -24,7 +24,7 @@ const fluxo = chave => {
 };
 export const cifra = (t, chave) => { const f = fluxo(chave); return Array.from(t, (_, i) => t.charCodeAt(i) ^ f()); };
 export const decifra = (l, chave) => { const f = fluxo(chave); return String.fromCharCode(...l.map(n => n ^ f())); };
-export const TIMES = ['Amarelo', 'Rosa', 'Verde', 'Laranja'];
+export const TIMES = ['Dourado', 'Rosa', 'Verde', 'Vermelho'];
 
 /** Id público do jogador: o secreto só vai do celular para o telão. */
 export const publico = id => {
@@ -38,8 +38,12 @@ export const REACOES = ['festa', 'palmas', 'coracao', 'raio', 'fogo'];
 export const ic = (n, c = '') => (ICONES[n] ? `<svg class="ic ${c}" viewBox="0 0 512 512" aria-hidden="true">${ICONES[n]}</svg>` : '');
 /** Medalhão do jogador. */
 export const medalha = e => { const i = Math.max(0, AVATARES.indexOf(e)); return `<span class="av v${i % 5}">${ic(AVATARES[i])}</span>`; };
+/** Marca do app: duas taças brindando. */
+export const LOGO = '<svg viewBox="8 2 48 54" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 21.5L29 17.6 29.8 31.5a7 7 0 0 1-12.5 3.400zM24.5 38.200L28.300 52.500M22.500 54L34 51M49.500 21.500L35 17.600 34.200 31.500a7 7 0 0 0 12.500 3.400zM39.500 38.200L35.700 52.500M41.500 54L30 51M32 5v6M22.500 7.500l2.500 4.500M41.500 7.500L39 12"/><path stroke="none" fill="currentColor" d="M16.500 27.500l12.900-3.400.4 7.400a7 7 0 0 1-12.500 3.400zM47.500 27.500l-12.900-3.400-.4 7.400a7 7 0 0 0 12.500 3.400z"/></svg>Brinde';
 export const LETRAS = 'ABCD';
 export const relogio = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+/** Um espaço fixo por algarismo, para a contagem não tremer. */
+export const emCasas = t => [...t].map(c => (/\d/.test(c) ? `<i>${c}</i>` : c)).join('');
 export const falta = s => {
   const z = n => String(n).padStart(2, '0'), d = Math.floor(s / 86400);
   return `${d ? d + 'd ' : ''}${z(Math.floor(s / 3600) % 24)}:${z(Math.floor(s / 60) % 60)}:${z(s % 60)}`;
