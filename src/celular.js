@@ -171,7 +171,12 @@ function pinta() {
   const manda = u && S.ctl === EU && S.ac.length;
   $('ctl').hidden = !manda;
   if (manda) poe($('ctl'), `<details open><summary>🎛️ Você está no controle</summary><div>${S.ac.map(([id, l, p]) => `<button class="${p ? '' : 'leve'}" data-cmd="${esc(id)}">${esc(l)}</button>`).join('')}</div></details>`);
-  if (!u) { poe($('app'), Date.now() - pedindo < 4000 ? espera('Entrando no jogo…') : ficha()); return; }
+  if (!u) {
+    if (Date.now() - pedindo < 4000) poe($('app'), espera('Entrando no jogo…'));
+    // a ficha muda conforme a pessoa digita: recriá-la tiraria o foco e fecharia o teclado
+    else if (!$('fn')) poe($('app'), ficha());
+    return;
+  }
   const t = telas[S.m];
   if (!t) return;
   const g = S.g;
