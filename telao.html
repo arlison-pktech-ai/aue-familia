@@ -5,17 +5,19 @@
 <title>Telão · Brinde</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0a1030">
+<meta name="theme-color" content="#3d0ba6">
 <link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="preload" href="/luz-a.svg" as="image"><link rel="preload" href="/luz-b.svg" as="image">
 <script type="module" src="/src/telao.js"></script>
 </head>
-<body class="telao">
+<body class="telao" data-cor="roxo">
 <header id="topo"></header>
 <main id="palco"></main>
-<footer id="acoes"></footer>
-<p id="aviso" role="status"></p>
+<footer id="pe"><div id="turma"></div><div id="acoes"></div></footer>
+<div id="aviso" role="status"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="voa" aria-hidden="true"></div>
+<div id="vinheta" aria-hidden="true"></div>
 <dialog id="dlg"></dialog>
 </body>
 </html>
