@@ -5,26 +5,27 @@ import { TEMAS, MOSCA, DESENHOS, QUEM, BARALHOS } from './conteudo.js';
 import { som, fala, festa, paraFesta, somLigado, vozLigada } from './festa.js';
 import {
   $, esc, fmt, sorteia, embaralha, novoId, lista, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta,
-  BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou, cifra, TIMES,
+  BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou, cifra, TIMES, ic, medalha, proximaVirada,
 } from './comum.js';
 
 // O telão é quem manda: guarda jogadores e pontos, aplica as regras e publica o estado para os celulares.
 const novaSala = () => Array.from({ length: 4 }, () => sorteia([...'ABCDEFGHJKLMNPRSTUVXZ'])).join('');
 const H = carrega('aue-telao', {
   sala: novaSala(), fam: 'Souza', pl: [], sd: 0, ctl: '', log: [], usadas: {}, minhas: [], bk: 0, dn: -1, G: null,
-  menu: '', dobro: false, brinde: '', som: true, voz: true, ritmo: 8,
+  menu: '', qtd: 8, prova: {}, brinde: '', som: true, voz: true, ritmo: 8,
 });
-const DUR = { c: 4000, q: 20000, a: 6000 };
+const DUR = { c: 4000, d: 2600, q: 20000, vf: 12000, a: 4500, r: 5500 };
 const vistoEm = new Map();
 const vivo = p => p.bot || Date.now() - (vistoEm.get(p.p) || 0) < 26000;
 const acha = pid => H.pl.find(p => p.p === pid);
 const nome = pid => acha(pid)?.n || '';
 const ordem = () => [...H.pl].sort((a, b) => b.x - a.x);
 const lugar = p => 1 + H.pl.filter(q => q.x > p.x).length;
-const pessoa = p => `<span class="av">${p.e}</span><span class="nm">${esc(p.n)}</span>`;
+const pessoa = p => `${medalha(p.e)}<span class="nm">${esc(p.n)}</span>`;
 const pontos = (rotulo, g) => {
   if (!Object.keys(g).length) return;
   for (const [i, v] of Object.entries(g)) { const p = acha(i); if (p) p.x += v; }
+  for (const [i, v] of Object.entries(g)) H.prova[i] = (H.prova[i] || 0) + v;
   H.log.push({ l: rotulo, g }); if (H.log.length > 40) H.log.shift();
 };
 /** Sorteia itens ainda não usados; quando acabam, recomeça. */
@@ -49,7 +50,7 @@ const publicaJa = () => {
   rede?.publica({
     m: G?.m || 'espera', fam: H.fam, ctl: H.ctl, left: resta(G), pausa: G?.pa != null,
     pl: H.pl.map(p => ({ i: p.p, n: p.n, e: p.e, x: p.x, sd: p.sd })),
-    ac: H.ctl ? acoes().filter(a => !a.tv).map(a => [a.id, a.l, a.p ? 1 : 0]) : [],
+    ac: H.ctl ? acoes().filter(a => !a.tv).map(a => [a.id, a.l, a.p ? 1 : 0, a.i || '']) : [],
     g: j ? j.pub(G) : null,
   });
 };
@@ -71,7 +72,7 @@ function recebe(m) {
     if (!base || (!p && H.pl.length >= 60)) return;
     let n = base, k = 2;
     while (H.pl.some(x => x.p !== pid && x.n.toLowerCase() === n.toLowerCase())) n = `${base} ${k++}`;
-    const e = AVATARES.includes(m.e) ? m.e : '😎';
+    const e = AVATARES.includes(m.e) ? m.e : AVATARES[0];
     if (p) Object.assign(p, { n, e });
     else { H.pl.push({ p: pid, s: id, n, e, sd: ++H.sd, x: 0 }); if (H.G?.m === 'mimica') jogos.mimica.acerta(H.G); som.entra(); avisa(`${n} entrou no jogo!`); }
     vistoEm.set(pid, Date.now());
@@ -89,7 +90,7 @@ function recebe(m) {
 const voa = (e, n) => {
   if ($('voa').childElementCount > 25) return;
   const d = document.createElement('div');
-  d.innerHTML = `${e}<small>${esc(n)}</small>`; d.style.left = 5 + Math.random() * 85 + '%';
+  d.className = 're-' + e; d.innerHTML = `${ic(e)}<small>${esc(n)}</small>`; d.style.left = 5 + Math.random() * 85 + '%';
   d.onanimationend = () => d.remove(); $('voa').append(d); setTimeout(() => d.remove(), 5000);
 };
 
@@ -100,77 +101,115 @@ const placarzinho = (g, titulo) => {
   const l = Object.entries(g).map(([i, v]) => ({ p: acha(i), v })).filter(x => x.p).sort((a, b) => b.v - a.v);
   return `<h2>${titulo}</h2><ol class="ganhos">${l.slice(0, 8).map(x => `<li>${pessoa(x.p)}<b>+${fmt(x.v)}</b></li>`).join('') || '<li>Ninguém pontuou desta vez.</li>'}</ol>`;
 };
-const volta = { id: 'sair', l: 'Voltar aos jogos' };
+// ---------- pódio da prova: aparece no fim de cada jogo, só com o resultado daquele jogo
+const lugares = l => {
+  const o = [...l].sort((a, b) => b.k - a.k);
+  return o.slice(0, 30).map(x => ({ ...x, pos: 1 + o.filter(y => y.k > x.k).length }));
+};
+const dePontos = tot => Object.entries(tot).filter(([i, v]) => v > 0 && acha(i)).map(([i, v]) => ({ i, k: v, v: `${fmt(v)} pontos` }));
+const NOMES = { quiz: 'do quiz', bingo: 'do bingo', desenho: 'do desenho', loteria: 'da loteria', quem: 'do Quem é?', mosca: 'do Na mosca', mimica: 'do Imagem e ação' };
+const resultado = G => (NOMES[G.m] ? (jogos[G.m].final ? jogos[G.m].final(G) : dePontos(H.prova)) : []);
+const abrePodio = G => { H.G = { m: 'podio', de: G.m, tit: `Pódio ${NOMES[G.m]}${G.m === 'quiz' ? ` ${G.tema}` : ''}`, l: lugares(resultado(G)), t0: Date.now(), feito: 0 }; };
+const volta = G => (resultado(G).length ? { id: 'sair', l: 'Encerrar e ver o pódio', i: 'podio' } : { id: 'sair', l: 'Voltar aos jogos' });
 
 const jogos = {
+  // Cada pergunta: (aviso de dobro) → pergunta → resposta → ranking deste quiz
   quiz: {
-    titulo: G => `${G.e} ${G.tema}${G.dobro ? ' · vale em dobro' : ''}`,
-    acts: G => (G.ph === 'fim'
-      ? [{ id: 'temas', l: 'Outra rodada', p: 1 }, volta]
-      : [{ id: 'pausa', l: G.pa != null ? 'Continuar' : 'Pausar', p: G.pa != null }, { id: 'pula', l: 'Pular' }, { id: 'encerra', l: 'Encerrar rodada' }]),
+    titulo: G => G.tema,
+    icone: G => G.e,
+    monta(t) {
+      const vf = t.v || [], nv = Math.min(vf.length, Math.max(Math.round(H.qtd * 0.35), H.qtd - t.q.length)), nq = Math.min(t.q.length, H.qtd - nv);
+      const qs = embaralha([
+        ...inedito('q' + t.nome, t.q.length, nq).map(i => { const [p, ...o] = t.q[i], m = embaralha(o); return { t: p, o: m, c: m.indexOf(o[0]) }; }),
+        ...inedito('v' + t.nome, vf.length, nv).map(i => ({ t: vf[i][0], o: ['Verdadeiro', 'Falso'], c: vf[i][1] ? 0 : 1, vf: 1 })),
+      ]);
+      // valem em dobro: a última e, a cada quatro perguntas, uma surpresa no meio
+      if (qs.length > 2) for (const i of [qs.length - 1, ...embaralha([...Array(qs.length - 1).keys()].slice(1)).slice(0, Math.floor(qs.length / 4))]) qs[i].x2 = 1;
+      return qs;
+    },
+    acts: G => [{ id: 'pausa', l: G.pa != null ? 'Continuar' : 'Pausar', p: G.pa != null }, { id: 'pula', l: G.ph === 'r' ? (G.i === G.qs.length - 1 ? 'Ver o pódio' : 'Próxima pergunta') : 'Pular', p: G.ph === 'r' && G.pa == null }, { id: 'encerra', l: 'Encerrar quiz' }],
     faz(G, a) {
       if (a === 'pausa') { if (G.pa != null) { G.end = Date.now() + G.pa; G.pa = null; } else G.pa = Math.max(300, resta(G)); }
       if (a === 'pula') { G.pa = null; this.avanca(G); }
       if (a === 'encerra') { G.pa = null; this.fim(G); }
     },
+    ordem: G => H.pl.map(p => p.p).sort((a, b) => (G.tot[b] || 0) - (G.tot[a] || 0) || acha(a).sd - acha(b).sd),
+    pergunta(G) { G.dur = G.qs[G.i].vf ? DUR.vf : DUR.q; fase('q', G.dur); som.larga(); },
+    proxima(G) { G.an = {}; G.gn = {}; G.meia = {}; if (G.qs[G.i].x2) { fase('d', DUR.d); som.dobro(); } else this.pergunta(G); },
     avanca(G) {
       const q = G.qs[G.i];
-      if (G.ph === 'c') { G.an = {}; G.gn = {}; fase('q', DUR.q); som.larga(); return; }
+      if (G.ph === 'c') return this.proxima(G);
+      if (G.ph === 'd') return this.pergunta(G);
       if (G.ph === 'q') {
+        G.ant = this.ordem(G);
         for (const p of H.pl) {
           const a = G.an[p.p];
           if (!a || a.o !== q.c) { G.seg[p.p] = 0; continue; }
           G.seg[p.p] = (G.seg[p.p] || 0) + 1;
-          const v = (500 + Math.round(a.l * 50) * 10 + Math.min(3, G.seg[p.p] - 1) * 100) * (G.dobro ? 2 : 1);
+          const v = (500 + Math.round(a.l * 50) * 10 + Math.min(3, G.seg[p.p] - 1) * 100) * (q.x2 ? 2 : 1);
           G.gn[p.p] = v; G.tot[p.p] = (G.tot[p.p] || 0) + v; p.x += v;
         }
         fase('a', DUR.a); som.certo(); return;
       }
-      if (G.i < G.qs.length - 1) { G.i++; G.an = {}; G.gn = {}; fase('q', DUR.q); som.larga(); } else this.fim(G);
+      if (G.ph === 'a') { fase('r', DUR.r); G.ord = this.ordem(G); return; }
+      if (G.i < G.qs.length - 1) { G.i++; this.proxima(G); } else this.fim(G);
     },
+    final: G => dePontos(G.tot),
     fim(G) {
-      G.ph = 'fim'; G.end = 0;
-      if (Object.keys(G.tot).length) { H.log.push({ l: `Quiz ${G.tema}`, g: G.tot }); som.vitoria(); festa($('fx')); }
+      if (Object.keys(G.tot).length) H.log.push({ l: `Quiz ${G.tema}`, g: G.tot });
+      abrePodio(G);
     },
-    tick(G) { if (G.ph !== 'fim' && G.pa == null && resta(G) <= 0) { this.avanca(G); muda(); } },
+    tick(G) { if (G.pa == null && resta(G) <= 0) { this.avanca(G); muda(); } },
     msg(G, p, m) {
-      if (m.t !== 'ans' || G.ph !== 'q' || G.pa != null || m.k !== `${G.k}-${G.i}` || G.an[p.p] || ![0, 1, 2, 3].includes(m.o)) return;
-      G.an[p.p] = { o: m.o, l: Math.min(1, resta(G) / DUR.q) };
+      if (G.ph !== 'q' || G.pa != null || m.k !== `${G.k}-${G.i}` || G.an[p.p]) return;
+      const q = G.qs[G.i];
+      if (m.t === 'meia' && !q.vf && G.cor[p.p] == null) { G.cor[p.p] = G.i; G.meia[p.p] = embaralha([0, 1, 2, 3].filter(i => i !== q.c)).slice(0, 2); return muda(); }
+      if (m.t !== 'ans' || !Number.isInteger(m.o) || !q.o[m.o] || G.meia[p.p]?.includes(m.o)) return;
+      G.an[p.p] = { o: m.o, l: Math.min(1, resta(G) / G.dur) };
       if (todosJa(x => G.an[x.p])) G.end = Math.min(G.end, Date.now() + 700);
       muda();
     },
-    info: G => (G.ph === 'q' || G.ph === 'a' ? `Pergunta ${G.i + 1} de ${G.qs.length} · ${Object.keys(G.an).length} de ${H.pl.length} responderam` : ''),
+    info: G => (G.ph === 'q' || G.ph === 'a' ? `Pergunta ${G.i + 1} de ${G.qs.length} · ${Object.keys(G.an).length} de ${H.pl.length} responderam` : G.ph === 'r' ? `Pergunta ${G.i + 1} de ${G.qs.length}` : ''),
     html(G) {
-      if (G.pa != null) return '<div class="meio"><h2>Jogo pausado</h2><p>Aproveitem para encher o copo.</p></div>';
-      if (G.ph === 'c') return `<div class="meio"><h2>${G.e} ${esc(G.tema)}</h2><p>${G.dobro ? 'Rodada valendo em dobro!' : 'Quem responde mais rápido ganha mais. Acertos seguidos dão bônus.'}</p><b id="tm" class="gigante"></b></div>`;
-      if (G.ph === 'fim') return `<div class="meio">${placarzinho(G.tot, 'Fim da rodada!')}</div>`;
+      if (G.pa != null) return `<div class="meio">${ic('pausa', 'enorme')}<h2>Jogo pausado</h2><p>Aproveitem para encher o copo.</p></div>`;
+      if (G.ph === 'c') return `<div class="meio">${ic(G.e, 'enorme')}<h2>${esc(G.tema)}</h2><p>${G.qs.length} perguntas. Quem responde mais rápido ganha mais, e acertos seguidos dão bônus.</p><b id="tm" class="gigante"></b></div>`;
+      if (G.ph === 'd') return `<div class="meio dobro">${ic('raio', 'enorme')}<h2>${G.i === G.qs.length - 1 ? 'Última pergunta' : 'Pergunta-surpresa'}</h2><b class="gigante">Vale 2x</b></div>`;
+      if (G.ph === 'r') return this.ranking(G);
       const q = G.qs[G.i], a = G.ph === 'a', quem = i => Object.values(G.an).filter(x => x.o === i).length;
       const melhor = a && Object.entries(G.gn).sort((x, y) => y[1] - x[1])[0];
-      return `<div class="quiz"><h2>${esc(q.t)}</h2>${a ? `<p class="veredito">${melhor ? `Mais rápido: ${esc(nome(melhor[0]))}, +${fmt(melhor[1])}` : 'Ninguém acertou essa!'}</p>` : barra}
-        <div class="ops ${a ? 'fim' : 'entra'}">${q.o.map((x, i) => `<div class="op o${i} ${a && i === q.c ? 'ok' : ''}"><b>${LETRAS[i]}</b><span>${esc(x)}</span>${a ? `<em>${quem(i)}</em>` : ''}</div>`).join('')}</div></div>`;
+      const letra = i => (a && i === q.c ? ic('certo') : q.vf ? ic(i ? 'errado' : 'certo') : LETRAS[i]);
+      return `<div class="quiz"><h2>${q.x2 || q.vf ? `<div class="selos">${q.x2 ? `<span class="x2">${ic('raio')}Vale 2x</span>` : ''}${q.vf ? '<span class="x2 vf">Verdadeiro ou falso?</span>' : ''}</div>` : ''}${esc(q.t)}</h2>${a ? `<p class="veredito">${melhor ? `Mais rápido: ${esc(nome(melhor[0]))}, +${fmt(melhor[1])}` : 'Ninguém acertou essa!'}</p>` : barra}
+        <div class="ops ${a ? 'fim' : 'entra'}">${q.o.map((x, i) => `<div class="op ${q.vf ? 'f' : 'o'}${i} ${a && i === q.c ? 'ok' : ''}"><b>${letra(i)}</b><span>${esc(x)}</span>${a ? `<em>${quem(i)}</em>` : ''}</div>`).join('')}</div></div>`;
+    },
+    ranking(G) {
+      const max = Math.max(1, ...Object.values(G.tot)), l = G.ord.filter(acha).slice(0, 8);
+      return `<div class="rkq"><h2>Ranking deste quiz</h2><ol>${l.map((i, n) => {
+        const antes = G.ant.indexOf(i), d = antes - n, t = G.tot[i] || 0, pos = 1 + G.ord.filter(j => (G.tot[j] || 0) > t).length;
+        return `<li style="--d:${antes < 0 ? 0 : Math.max(-8, Math.min(8, d))};--v:${t / max}" class="${t && pos === 1 ? 'um' : ''}"><span class="pos">${t ? pos + 'º' : '·'}</span>${pessoa(acha(i))}<span class="muda ${d > 0 ? 'sobe' : d < 0 ? 'desce' : ''}">${G.i && d ? `${ic('seta')}${Math.abs(d)}` : ''}</span>${G.seg[i] > 1 ? `<span class="serie">${ic('fogo')}${G.seg[i]}</span>` : ''}<span class="mais">${G.gn[i] ? '+' + fmt(G.gn[i]) : ''}</span><b>${fmt(t)}</b></li>`;
+      }).join('')}</ol></div>`;
     },
     pub(G) {
-      const r = { k: `${G.k}-${G.i}`, ph: G.ph, tema: G.tema, e: G.e, i: G.i, n: G.qs.length, dobro: G.dobro };
+      const r = { k: `${G.k}-${G.i}`, ph: G.ph, tema: G.tema, e: G.e, i: G.i, n: G.qs.length, dur: G.dur, x2: G.qs[G.i].x2 };
       const q = G.qs[G.i];
-      if (G.pa == null && (G.ph === 'q' || G.ph === 'a')) Object.assign(r, { t: q.t, o: q.o, dn: Object.fromEntries(Object.entries(G.an).map(([i, a]) => [i, a.o])) });
+      if (G.pa == null && (G.ph === 'q' || G.ph === 'a')) Object.assign(r, { t: q.t, o: q.o, vf: q.vf, meia: G.meia, cor: Object.keys(G.cor), dn: Object.fromEntries(Object.entries(G.an).map(([i, a]) => [i, a.o])) });
       if (G.ph === 'a') { r.c = q.c; r.gn = G.gn; r.seg = G.seg; }
-      if (G.ph === 'fim') r.tot = G.tot;
+      if (G.ph === 'r') Object.assign(r, { ord: G.ord, ant: G.ant, tot: G.tot, gn: G.gn });
       return r;
     },
-    bot(G, p) { if (G.ph === 'q' && !G.an[p.p] && Math.random() < 0.05) { const c = G.qs[G.i].c; this.msg(G, p, { t: 'ans', k: `${G.k}-${G.i}`, o: Math.random() < 0.6 ? c : (c + 1 + Math.floor(Math.random() * 3)) % 4 }); } },
+    bot(G, p) { if (G.ph === 'q' && !G.an[p.p] && Math.random() < 0.05) { const q = G.qs[G.i], n = q.o.length; this.msg(G, p, { t: 'ans', k: `${G.k}-${G.i}`, o: Math.random() < 0.6 ? q.c : (q.c + 1 + Math.floor(Math.random() * (n - 1))) % n }); } },
   },
 
   bingo: {
     novo: () => ({ m: 'bingo', k: ++H.bk, vale: 'l', n: [], auto: false, nx: 0, w: {}, cl: '', fim: false }),
-    titulo: G => `🎱 Bingo · vale ${VALE[G.vale]}${H.brinde ? ` · brinde: ${H.brinde}` : ''}`,
+    titulo: G => `Bingo · vale ${VALE[G.vale]}${H.brinde ? ` · brinde: ${H.brinde}` : ''}`,
     acts(G) {
       const r = [];
       if (!G.fim) {
         r.push({ id: 'auto', l: G.auto ? 'Pausar sorteio' : G.n.length ? 'Continuar sorteio' : 'Começar sorteio', p: 1 }, { id: 'pedra', l: 'Próxima pedra' });
         if (!G.n.length) r.push({ id: 'vale', l: `Mudar para ${VALE[{ l: 'q', q: 'c', c: 'l' }[G.vale]]}` });
       }
-      if (G.n.length) r.push({ id: 'novo', l: 'Novo bingo', p: G.fim });
-      return [...r, { id: 'brinde', l: H.brinde ? 'Trocar brinde' : 'Definir brinde', tv: 1 }, volta];
+      if (G.n.length) r.push({ id: 'novo', l: 'Novo bingo' });
+      return [...r, ...(G.fim ? [] : [{ id: 'brinde', l: H.brinde ? 'Trocar brinde' : 'Definir brinde', tv: 1 }]), { ...volta(G), p: G.fim }];
     },
     faz(G, a) {
       if (a === 'auto') { G.auto = !G.auto; if (G.auto) this.tira(G); }
@@ -186,7 +225,18 @@ const jogos = {
       const n = sorteia(l); G.n.push(n); G.cl = ''; G.nx = Date.now() + H.ritmo * 1000;
       som.pedra(); setTimeout(() => fala(`${BINGO[Math.floor((n - 1) / 15)]}, ${n}`), 250);
     },
-    tick(G) { if (G.auto && Date.now() >= G.nx) { this.tira(G); muda(); } },
+    tick(G) {
+      if (G.auto && Date.now() >= G.nx) { this.tira(G); muda(); }
+      if (G.fim && Date.now() > G.fimEm) { abrePodio(G); muda(); }
+    },
+    /** Quem fechou primeiro; depois, quem ficou mais perto da cartela cheia. */
+    final(G) {
+      if (!Object.keys(G.w).length) return [];
+      return H.pl.map(p => {
+        const f = faltam(cartela(p.sd * 1000 + G.k), G.n, 'c'), c = G.w['c-' + p.p], l = G.w['l-' + p.p] || G.w['q-' + p.p];
+        return { i: p.p, k: (c ? 1000 : 0) + (l ? 100 : 0) - f, v: c ? 'Cartela cheia' : `${l ? `Fechou ${VALE[G.w['l-' + p.p] ? 'l' : 'q']}` : ''}${l && f ? ', ' : ''}${f ? `${l ? 'f' : 'F'}${f === 1 ? 'altou 1' : `altaram ${f}`}` : ''}` };
+      });
+    },
     msg(G, p, m) {
       if (m.t !== 'bingo' || m.k !== G.k) return;
       const f = faltam(cartela(p.sd * 1000 + G.k), G.n, G.vale), chave = `${G.vale}-${p.p}`;
@@ -195,7 +245,7 @@ const jogos = {
       else {
         G.w[chave] = 1; G.auto = false; G.ult = p.p; pontos('Bingo', { [p.p]: 2000 });
         G.cl = `BINGO! ${p.n} fechou ${VALE[G.vale]}: +2.000${H.brinde ? ` e ${H.brinde}` : ''}`;
-        if (G.vale === 'c') G.fim = true; else G.sobe = true;
+        if (G.vale === 'c') { G.fim = true; G.fimEm = Date.now() + 9000; } else G.sobe = true;
         som.vitoria(); festa($('fx')); fala(`Bingo! ${p.n} ganhou!`);
       }
       muda();
@@ -205,7 +255,7 @@ const jogos = {
       const at = G.n.at(-1), ganhou = (G.sobe || G.fim) && acha(G.ult), c = ganhou && cartela(ganhou.sd * 1000 + G.k);
       return `<div class="bingo"><div class="bolas"><div class="bola b1 ${at ? 'c' + Math.floor((at - 1) / 15) : ''}">${pedra(at)}</div><div class="ant">${G.n.slice(-5, -1).reverse().map(n => `<div class="bola c${Math.floor((n - 1) / 15)}">${pedra(n)}</div>`).join('')}</div></div>
         <div class="lado">${G.cl ? `<p class="grito">${esc(G.cl)}</p>` : G.n.length ? '' : '<p class="grito">A cartela já está no celular de cada um. Fechou? Aperte BINGO!</p>'}
-        ${c ? `<div class="cartela">${cabecaBingo}${c.map(x => `<span class="${!x || G.n.includes(x) ? 'on' : ''}">${x || '★'}</span>`).join('')}</div>`
+        ${c ? `<div class="cartela">${cabecaBingo}${c.map(x => `<span class="${!x || G.n.includes(x) ? 'on' : ''}">${x || ic('estrela')}</span>`).join('')}</div>`
     : `<div class="mesa">${[0, 1, 2, 3, 4].map(k => `<div><b class="c${k}">${BINGO[k]}</b>${Array.from({ length: 15 }, (_, i) => { const n = k * 15 + i + 1; return `<span class="${n === at ? 'agora' : G.n.includes(n) ? 'on' : ''}">${n}</span>`; }).join('')}</div>`).join('')}</div>`}</div></div>`;
     },
     pub: G => ({ k: G.k, vale: G.vale, n: G.n, cl: G.cl, brinde: H.brinde, w: Object.keys(G.w).filter(x => x[0] === G.vale).map(x => x.slice(2)), fim: G.fim }),
@@ -219,10 +269,10 @@ const jogos = {
       const us = inedito('desenho', DESENHOS.length, 3);
       return { m: 'desenho', k: novoId().slice(0, 8), a: H.pl[H.dn].p, ph: 'w', end: 0, op: us.map(i => DESENHOS[i]), w: '', gs: [], ms: '' };
     },
-    titulo: G => `✏️ Desenho de ${nome(G.a)}`,
-    acts: G => (G.ph === 'w' ? [{ id: 'novo', l: 'Passar a vez' }, volta]
-      : G.ph === 'r' ? [{ id: 'encerra', l: 'Encerrar' }, volta]
-        : [{ id: 'novo', l: 'Próximo desenho', p: 1 }, volta, ...(G.win ? [] : H.pl.filter(p => p.p !== G.a).slice(0, 12).map(p => ({ id: 'falou:' + p.p, l: `${p.n} acertou falando` })))]),
+    titulo: G => `Desenho de ${nome(G.a)}`,
+    acts: G => (G.ph === 'w' ? [{ id: 'novo', l: 'Passar a vez' }, volta(G)]
+      : G.ph === 'r' ? [{ id: 'encerra', l: 'Parar o tempo' }]
+        : [{ id: 'novo', l: 'Próximo desenho', p: 1 }, volta(G), ...(G.win ? [] : H.pl.filter(p => p.p !== G.a).slice(0, 12).map(p => ({ id: 'falou:' + p.p, l: `${p.n} acertou falando` })))]),
     faz(G, a) {
       if (a === 'novo') H.G = this.novo();
       if (a === 'encerra') this.fim(G, `Era: ${G.w}`);
@@ -274,10 +324,10 @@ const jogos = {
 
   loteria: {
     novo: () => ({ m: 'loteria', k: novoId().slice(0, 8), ph: 'e', tk: {}, n: [], w: [], em: null, auto: false, nx: 0 }),
-    titulo: () => `🍀 Loteria da família${H.brinde ? ` · brinde: ${H.brinde}` : ''}`,
+    titulo: () => `Loteria da família${H.brinde ? ` · brinde: ${H.brinde}` : ''}`,
     acts: G => [
-      ...(G.ph === 'e' ? [{ id: 'sorteia', l: 'Encerrar apostas e sortear', p: 1 }] : G.ph === 's' ? [{ id: 'auto', l: G.auto ? 'Pausar' : 'Continuar' }, { id: 'bolinha', l: 'Próxima bolinha', p: 1 }] : [{ id: 'novo', l: 'Nova loteria', p: 1 }]),
-      { id: 'brinde', l: H.brinde ? 'Trocar brinde' : 'Definir brinde', tv: 1 }, volta],
+      ...(G.ph === 'e' ? [{ id: 'sorteia', l: 'Encerrar apostas e sortear', p: 1 }] : G.ph === 's' ? [{ id: 'auto', l: G.auto ? 'Pausar' : 'Continuar' }, { id: 'bolinha', l: 'Próxima bolinha', p: 1 }] : [{ id: 'novo', l: 'Nova loteria' }]),
+      ...(G.ph === 'f' ? [] : [{ id: 'brinde', l: H.brinde ? 'Trocar brinde' : 'Definir brinde', tv: 1 }]), { ...volta(G), p: G.ph === 'f' }],
     faz(G, a) {
       if (a === 'sorteia') { if (!Object.keys(G.tk).length) return avisa('Ninguém apostou ainda.'); G.ph = 's'; G.auto = true; G.nx = Date.now() + 1500; }
       if (a === 'auto') { G.auto = !G.auto; G.nx = Date.now(); }
@@ -293,11 +343,18 @@ const jogos = {
       const g = (G.em || Object.keys(G.tk)).filter(acha), m = Math.max(0, ...g.map(i => this.ac(G, i)));
       G.em = g.filter(i => this.ac(G, i) === m);
       if (G.em.length < 2 || G.em.every(i => G.tk[i].join() === G.tk[G.em[0]].join())) {
-        G.ph = 'f'; G.auto = false; G.w = m ? G.em : [];
+        G.ph = 'f'; G.fimEm = Date.now() + 8000; G.auto = false; G.w = m ? G.em : [];
         if (G.w.length) { pontos('Loteria', Object.fromEntries(G.w.map(i => [i, 2000]))); som.vitoria(); festa($('fx')); }
       }
     },
-    tick(G) { if (G.ph === 's' && G.auto && Date.now() >= G.nx) { this.tira(G); muda(); } },
+    tick(G) {
+      if (G.ph === 's' && G.auto && Date.now() >= G.nx) { this.tira(G); muda(); }
+      if (G.ph === 'f' && G.w.length && Date.now() > G.fimEm) { abrePodio(G); muda(); }
+    },
+    final(G) {
+      if (G.ph !== 'f' || !G.w.length) return [];
+      return Object.keys(G.tk).filter(acha).map(i => { const n = this.ac(G, i); return { i, k: n + (G.w.includes(i) ? 100 : 0), v: `${n} ${n === 1 ? 'acerto' : 'acertos'}` }; });
+    },
     msg(G, p, m) {
       if (m.t !== 'lot' || G.ph !== 'e' || m.k !== G.k || !Array.isArray(m.n)) return;
       const n = [...new Set(m.n)].filter(x => Number.isInteger(x) && x > 0 && x <= LOT_MAX).sort((a, b) => a - b);
@@ -318,8 +375,8 @@ const jogos = {
 
   quem: {
     novo: () => ({ m: 'quem', k: novoId().slice(0, 8), t: QUEM[inedito('quem', QUEM.length)[0]], ph: 'q', end: Date.now() + 25000, an: {}, c: {}, w: [], gn: [] }),
-    titulo: G => `👀 Quem é da família ${H.fam}?`,
-    acts: G => [G.ph === 'q' ? { id: 'mostra', l: 'Mostrar resultado', p: 1 } : { id: 'novo', l: 'Próxima', p: 1 }, volta],
+    titulo: G => `Quem é da família ${H.fam}?`,
+    acts: G => [G.ph === 'q' ? { id: 'mostra', l: 'Mostrar resultado', p: 1 } : { id: 'novo', l: 'Próxima', p: 1 }, volta(G)],
     faz(G, a) { if (a === 'mostra') this.fim(G); if (a === 'novo') { H.G = this.novo(); som.larga(); } },
     fim(G) {
       if (G.ph !== 'q') return;
@@ -347,8 +404,8 @@ const jogos = {
 
   mosca: {
     novo() { const [t, v] = MOSCA[inedito('mosca', MOSCA.length)[0]]; return { m: 'mosca', k: novoId().slice(0, 8), t, v, ph: 'q', end: Date.now() + 30000, an: {}, gn: {} }; },
-    titulo: () => '🎯 Na mosca',
-    acts: G => [G.ph === 'q' ? { id: 'mostra', l: 'Mostrar resposta', p: 1 } : { id: 'novo', l: 'Próxima', p: 1 }, volta],
+    titulo: () => 'Na mosca',
+    acts: G => [G.ph === 'q' ? { id: 'mostra', l: 'Mostrar resposta', p: 1 } : { id: 'novo', l: 'Próxima', p: 1 }, volta(G)],
     faz(G, a) { if (a === 'mostra') this.fim(G); if (a === 'novo') { H.G = this.novo(); som.larga(); } },
     dist: (G, i) => Math.abs(G.an[i] - G.v),
     fim(G) {
@@ -405,21 +462,20 @@ const jogos = {
     },
     palavra(G) {
       const b = BARALHOS[sorteia(H.mim.temas)];
-      G.tema = `${b.e} ${b.nome}`; G.w = b.w[inedito('mim' + b.nome, b.w.length)[0]];
+      G.te = b.e; G.tema = b.nome; G.w = b.w[inedito('mim' + b.nome, b.w.length)[0]];
     },
-    titulo: G => `🎭 Imagem e ação${G.ph === 'cfg' ? '' : ` · rodada ${Math.min(G.r, H.mim.rod)} de ${H.mim.rod}`}`,
+    titulo: G => `Imagem e ação${G.ph === 'cfg' ? '' : ` · rodada ${Math.min(G.r, H.mim.rod)} de ${H.mim.rod}`}`,
     info: () => '',
     acts(G) {
       const C = H.mim, enc = { id: 'encerra', l: 'Encerrar jogo' };
       if (G.ph === 'cfg') return [
-        ...BARALHOS.map((b, i) => ({ id: 'tm:' + i, l: `${C.temas.includes(i) ? '✓ ' : ''}${b.e} ${b.nome}`, p: C.temas.includes(i), palco: 1 })),
-        { id: 'des', l: C.des ? '✓ Com desenho' : 'Sem desenho, só mímica', p: C.des, palco: 1 }, { id: 'times', l: `${C.times} times`, palco: 1 },
+        ...BARALHOS.map((b, i) => ({ id: 'tm:' + i, l: b.nome, i: b.e, p: C.temas.includes(i), palco: 1 })),
+        { id: 'des', l: C.des ? 'Com desenho' : 'Só mímica', i: C.des ? 'desenho' : 'mimica', p: C.des, palco: 1 }, { id: 'times', l: `${C.times} times`, palco: 1 },
         { id: 'rod', l: `${C.rod} ${C.rod === 1 ? 'rodada' : 'rodadas'}`, palco: 1 }, { id: 'seg', l: `${C.seg} segundos`, palco: 1 },
-        { id: 'sorteia', l: 'Sortear times de novo' }, { id: 'comeca', l: 'Começar', p: 1 }, volta];
+        { id: 'sorteia', l: 'Sortear times de novo' }, { id: 'comeca', l: 'Começar', p: 1 }, volta(G)];
       if (G.ph === 'v') return [{ id: 'ok', l: 'OK, mostrar a palavra', p: 1 }, { id: 'outra', l: 'Trocar pessoa' }, enc];
       if (G.ph === 'r') return [{ id: 'acertou', l: 'Acertaram!', p: 1 }, { id: 'para', l: 'Parar o tempo' }];
-      if (G.ph === 'f') return [{ id: 'segue', l: G.ultima ? 'Ver resultado' : 'Próxima equipe', p: 1 }, enc];
-      return [{ id: 'novo', l: 'Jogar de novo', p: 1 }, volta];
+      return [{ id: 'segue', l: G.ultima ? 'Ver o pódio' : 'Próxima equipe', p: 1 }, enc];
     },
     faz(G, a) {
       const C = H.mim, gira = (l, v) => l[(l.indexOf(v) + 1) % l.length];
@@ -439,7 +495,6 @@ const jogos = {
       if (a === 'para') this.fim(G, false);
       if (a === 'segue') { if (G.ultima) this.placar(G); else { if (++G.t >= G.times.length) { G.t = 0; G.r++; } this.vez(G); } }
       if (a === 'encerra') this.placar(G);
-      if (a === 'novo') { H.G = this.novo(); }
     },
     fim(G, ok) {
       if (G.ph !== 'r') return;
@@ -447,12 +502,8 @@ const jogos = {
       Object.assign(G, { ph: 'f', end: 0, ok, ultima: G.r >= H.mim.rod && G.t === G.times.length - 1 });
       if (ok) { T.pt++; pontos('Imagem e ação', Object.fromEntries(T.g.map(i => [i, 500]))); som.vitoria(); festa($('fx')); } else som.tambor();
     },
-    placar(G) {
-      G.ph = 'fim'; G.end = 0;
-      const m = Math.max(...G.times.map(t => t.pt));
-      G.v = m ? G.times.flatMap((t, i) => (t.pt === m ? [i] : [])) : [];
-      if (m) { som.vitoria(); festa($('fx')); }
-    },
+    final: G => (G.times.some(t => t.pt) ? G.times.map((t, i) => ({ t: i, g: t.g, k: t.pt, v: `${t.pt} ${t.pt === 1 ? 'ponto' : 'pontos'}` })) : []),
+    placar(G) { if (G.times.some(t => t.pt)) abrePodio(G); else { H.G = null; avisa('Nenhum time pontuou desta vez.'); } },
     tick(G) { if (G.ph === 'r' && resta(G) <= 0) { this.fim(G, false); muda(); } },
     msg(G, p, m) {
       if (p.p !== G.a || m.k !== G.k || G.ph !== 'r') return;
@@ -462,48 +513,54 @@ const jogos = {
       if (m.a === 'troca' && !G.trocou) { G.trocou = true; this.palavra(G); }
       muda();
     },
-    faixa: G => `<div class="faixa">${G.times.map((t, i) => `<div class="t${i} ${i === G.t && G.ph !== 'fim' ? 'vez' : ''}"><span>${TIMES[i][0]}</span><b>${t.pt}</b></div>`).join('')}</div>`,
+    faixa: G => `<div class="faixa">${G.times.map((t, i) => `<div class="t${i} ${i === G.t ? 'vez' : ''}"><span>${TIMES[i]}</span><b>${t.pt}</b></div>`).join('')}</div>`,
     html(G) {
-      const bot = a => `<button class="${a.p ? '' : 'leve'}" data-a="${a.id}" aria-pressed="${!!a.p}">${esc(a.l)}</button>`;
+      const bot = a => `<button class="${a.p ? '' : 'leve'}" data-a="${a.id}" aria-pressed="${!!a.p}">${ic(a.i)}${esc(a.l)}</button>`;
       if (G.ph === 'cfg') {
         const l = this.acts(G).filter(a => a.palco), tm = l.filter(a => a.id.startsWith('tm:')), re = l.filter(a => !a.id.startsWith('tm:'));
         return `<div class="mcfg"><section><h2>Temas</h2><div class="chips">${tm.map(bot).join('')}</div><h2>Regras</h2><div class="chips">${re.map(bot).join('')}</div></section>
-          <section><h2>Times sorteados</h2><div class="times">${G.times.map((t, i) => `<div class="t${i}"><h3>Time ${TIMES[i][0]}</h3>${t.g.map(acha).filter(Boolean).map(p => `<p>${pessoa(p)}</p>`).join('')}</div>`).join('')}</div></section></div>`;
+          <section><h2>Times sorteados</h2><div class="times">${G.times.map((t, i) => `<div class="t${i}"><h3>Time ${TIMES[i]}</h3>${t.g.map(acha).filter(Boolean).map(p => `<p>${pessoa(p)}</p>`).join('')}</div>`).join('')}</div></section></div>`;
       }
-      if (G.ph === 'fim') return `<div class="meio"><h2>${G.v.length === 1 ? `Time ${TIMES[G.v[0]][0]} venceu!` : G.v.length ? `Empate: ${lista(G.v.map(i => TIMES[i][0]))}!` : 'Fim de jogo!'}</h2>${this.faixa(G)}</div>`;
-      const p = acha(G.a) || { e: '', n: '' }, T = `Time ${TIMES[G.t][0]}`, d = G.tipo === 'd';
-      if (G.ph === 'v') return `<div class="mvez">${this.faixa(G)}<div class="cara t${G.t}"><p>${T} · ${d ? '✏️ Desenho' : '🎭 Mímica'}</p><span class="av">${p.e}</span><h2>${esc(p.n)}</h2><p>É a sua vez! A palavra vai aparecer no seu celular depois do OK do organizador.</p></div></div>`;
-      if (G.ph === 'f') return `<div class="mvez">${this.faixa(G)}<div class="meio"><p>${G.ok ? `${T} acertou!` : 'Não deu tempo!'}</p><h2 class="era">${esc(G.w)}</h2><p>${esc(G.tema)}${G.ok ? ' · +1 para o time e +500 para cada um' : ''}</p></div></div>`;
-      return `<div class="mvez">${this.faixa(G)}${d ? `<div class="desenho" data-k="${G.k}"><canvas id="cv" aria-label="Desenho"></canvas><div class="lado"><b id="tm" class="gigante"></b><p class="grito">${T}, o que ${esc(p.n)} está desenhando?</p><p>${esc(G.tema)}</p></div></div>`
-        : `<div class="meio"><p>${esc(G.tema)}</p><b id="tm" class="gigante"></b><h2>${T}, adivinhem a mímica de ${esc(p.n)}!</h2></div>`}</div>`;
+      const p = acha(G.a) || { e: '', n: '' }, T = `Time ${TIMES[G.t]}`, d = G.tipo === 'd';
+      if (G.ph === 'v') return `<div class="mvez">${this.faixa(G)}<div class="cara t${G.t}"><p>${T} · ${d ? 'desenho' : 'mímica'} ${ic(d ? 'desenho' : 'mimica')}</p>${medalha(p.e)}<h2>${esc(p.n)}</h2><p>É a sua vez! A palavra vai aparecer no seu celular depois do OK do organizador.</p></div></div>`;
+      if (G.ph === 'f') return `<div class="mvez">${this.faixa(G)}<div class="meio"><p>${G.ok ? `${T} acertou!` : 'Não deu tempo!'}</p><h2 class="era">${esc(G.w)}</h2><p>${ic(G.te)} ${esc(G.tema)}${G.ok ? ' · +1 para o time e +500 para cada um' : ''}</p></div></div>`;
+      return `<div class="mvez">${this.faixa(G)}${d ? `<div class="desenho" data-k="${G.k}"><canvas id="cv" aria-label="Desenho"></canvas><div class="lado"><b id="tm" class="gigante"></b><p class="grito">${T}, o que ${esc(p.n)} está desenhando?</p><p>${ic(G.te)} ${esc(G.tema)}</p></div></div>`
+        : `<div class="meio"><p>${ic(G.te)} ${esc(G.tema)}</p><b id="tm" class="gigante"></b><h2>${T}, adivinhem a mímica de ${esc(p.n)}!</h2></div>`}</div>`;
     },
     depois() { ligaTela(); },
     pub(G) {
       const s = acha(G.a)?.s, r = G.ph === 'r';
-      return { k: G.k, ph: G.ph, a: G.ph === 'cfg' ? '' : G.a, tipo: G.tipo, t: G.t, times: G.times.map(t => ({ g: t.g, pt: t.pt })), tema: r || G.ph === 'f' ? G.tema : '', ok: G.ok, v: G.v, trocou: G.trocou, w: G.ph === 'f' ? G.w : '', sg: r && s ? cifra(G.w, s + G.k + (G.trocou ? 1 : 0)) : null, gs: [] };
+      return { k: G.k, ph: G.ph, a: G.ph === 'cfg' ? '' : G.a, tipo: G.tipo, t: G.t, times: G.times.map(t => ({ g: t.g, pt: t.pt })), tema: r || G.ph === 'f' ? G.tema : '', te: G.te, ok: G.ok, trocou: G.trocou, w: G.ph === 'f' ? G.w : '', sg: r && s ? cifra(G.w, s + G.k + (G.trocou ? 1 : 0)) : null, gs: [] };
     },
     bot(G, p) { if (G.ph === 'r' && p.p === G.a) { if (G.tipo === 'd') for (let i = 0; i < 2; i++) { robo %= ARVORE.length; if (!tracos.length) robo = 0; jogos.desenho.risca([ARVORE[robo++]]); } if (Math.random() < 0.03) this.msg(G, p, { t: 'mim', a: 'ok', k: G.k }); } },
   },
 
+  // Pódio de uma prova (G.de) ou do ranking geral
   podio: {
-    novo: () => ({ m: 'podio', t0: Date.now(), feito: 0 }),
-    titulo: () => `🏆 Pódio da família ${H.fam}`,
-    acts: () => [volta], faz() {}, info: () => '',
+    novo: () => ({ m: 'podio', de: '', tit: `Pódio da família ${H.fam}`, l: lugares(ordem().filter(p => p.x).map(p => ({ i: p.p, k: p.x, v: `${fmt(p.x)} pontos` }))), t0: Date.now(), feito: 0 }),
+    titulo: G => G.tit,
+    acts: G => [...(G.de ? [{ id: 'denovo', l: 'Jogar de novo', p: 1 }] : []), { id: 'sair', l: 'Voltar aos jogos' }],
+    faz(G, a) { if (a === 'denovo') { H.G = null; paraFesta(); executa(G.de === 'quiz' ? 'temas' : G.de); } },
+    info: () => '',
     tick(G) {
-      const n = Math.min(3, Math.floor((Date.now() - G.t0) / 1500));
-      if (n > G.feito) { G.feito = n; if (n === 3) { som.vitoria(); festa($('fx')); } else som.tambor(); muda(); }
+      const n = Math.min(3, Math.floor((Date.now() - G.t0) / 1300));
+      if (G.l.length && n > G.feito) { G.feito = n; if (n === 3) { som.vitoria(); festa($('fx')); } else som.tambor(); muda(); }
     },
     html(G) {
-      const l = ordem();
-      return `<div class="podio">${[1, 0, 2].map(i => { const p = l[i]; return p ? `<div class="d${i} ${G.feito >= 3 - i ? 'sim' : ''}"><span class="av">${p.e}</span><b>${esc(p.n)}</b><p>${fmt(p.x)} pontos</p><i>${lugar(p)}º</i></div>` : '<div></div>'; }).join('')}</div>`;
+      if (!G.l.length) return '<div class="meio"><h2>Ninguém pontuou desta vez</h2><p>Bora tentar de novo?</p></div>';
+      const quem = x => (x.i ? acha(x.i) : { n: `Time ${TIMES[x.t]}` }), rosto = x => (x.i ? medalha(quem(x)?.e) : `<span class="av t${x.t}">${ic('trofeu')}</span>`);
+      const resto = G.l.slice(3, 11);
+      return `<div class="fimprova"><div class="podio">${[1, 0, 2].map(i => { const x = G.l[i]; return x && quem(x) ? `<div class="d${i} ${G.feito >= 3 - i ? 'sim' : ''}">${i ? '' : ic('coroa', 'coroa')}${rosto(x)}<b>${esc(quem(x).n)}</b><p>${esc(x.v)}</p><i>${x.pos}º</i></div>` : '<div></div>'; }).join('')}</div>
+        ${resto.length && G.feito === 3 ? `<ol class="resto">${resto.map(x => `<li><span class="pos">${x.pos}º</span>${x.i && acha(x.i) ? pessoa(acha(x.i)) : `<span class="nm">Time ${TIMES[x.t]}</span>`}<b>${esc(x.v)}</b></li>`).join('')}</ol>` : ''}</div>`;
     },
-    pub: G => ({ feito: G.feito >= 3 }),
+    pub: G => ({ feito: G.feito >= 3 || !G.l.length, de: G.de, tit: G.tit, l: G.l.map(({ i, g, t, pos, v }) => ({ i, g, t, pos, v })) }),
   },
 
   virada: {
-    novo: () => ({ m: 'virada', ano: new Date().getFullYear() + 1, end: new Date(new Date().getFullYear() + 1, 0, 1).getTime(), foi: false, s: 0 }),
-    titulo: () => '🎆 Contagem para a virada',
-    acts: () => [{ id: 'teste', l: 'Testar os 10 segundos', tv: 1 }, volta], info: () => '',
+    novo() { const v = proximaVirada(); return { m: 'virada', ano: v.ano, end: v.em, foi: false, s: 0 }; },
+    titulo: () => 'Contagem para a virada',
+    acts: () => [{ id: 'teste', l: 'Testar os 10 segundos', tv: 1 }, { id: 'sair', l: 'Voltar aos jogos' }],
+    info: () => 'Horário de Manaus',
     faz(G, a) { if (a === 'teste') { paraFesta(); Object.assign(G, { end: Date.now() + 10900, foi: false }); } },
     tick(G) {
       const s = Math.ceil((G.end - Date.now()) / 1000);
@@ -527,38 +584,39 @@ const ARVORE = [['#16833b', [[0.5, 0.1], [0.3, 0.38], [0.7, 0.38], [0.5, 0.1]]],
 
 // ---------- menu e ações: a mesma lista vira botão no telão e no celular que tem o controle
 const MENU = [
-  ['temas', '🧠', 'Quiz', '5 perguntas, vale rapidez', 1], ['bingo', '🎱', 'Bingo', 'Cartela no celular', 1], ['desenho', '✏️', 'Desenho', 'Um desenha, todos adivinham', 2],
-  ['mimica', '🎭', 'Imagem e ação', 'Mímica em times', 4], ['mosca', '🎯', 'Na mosca', 'O chute mais perto ganha', 1], ['quem', '👀', 'Quem é?', 'Vote em alguém da família', 2], ['loteria', '🍀', 'Loteria', '6 números, um vencedor', 1],
-  ['podio', '🏆', 'Pódio', 'Os três primeiros', 1], ['virada', '🎆', 'Virada', 'Contagem até meia-noite', 0],
+  ['temas', 'quiz', 'Quiz', 'Múltipla escolha, verdadeiro ou falso e perguntas em dobro', 1], ['bingo', 'bingo', 'Bingo', 'Cartela no celular', 1], ['desenho', 'desenho', 'Desenho', 'Um desenha, todos adivinham', 2],
+  ['mimica', 'mimica', 'Imagem e ação', 'Mímica em times', 4], ['mosca', 'mosca', 'Na mosca', 'O chute mais perto ganha', 1], ['quem', 'quem', 'Quem é?', 'Vote em alguém da família', 2],
+  ['loteria', 'loteria', 'Loteria', '6 números, um vencedor', 1], ['podio', 'podio', 'Pódio geral', 'A soma de todos os jogos', 1], ['virada', 'virada', 'Virada', 'Contagem até meia-noite', 0],
 ];
 const temas = () => {
   const l = TEMAS.map((t, i) => ({ id: 'tema:' + i, ...t }));
-  if (H.minhas.length) l.unshift({ id: 'tema:m', nome: `Família ${H.fam}`, e: '💛', q: H.minhas });
+  l.unshift({ id: 'tema:x', nome: 'Tudo misturado', e: 'misturado', q: TEMAS.flatMap(t => t.q), v: TEMAS.flatMap(t => t.v) });
+  if (H.minhas.length) l.unshift({ id: 'tema:m', nome: `Família ${H.fam}`, e: 'familia', q: H.minhas.filter(q => q.length > 2), v: H.minhas.filter(q => q.length === 2) });
   return l;
 };
 const acoes = () => {
   if (H.G) return jogos[H.G.m].acts(H.G);
-  if (H.menu === 'temas') return [...temas().map(t => ({ id: t.id, l: `${t.e} ${t.nome}`, p: 1 })), { id: 'dobro', l: H.dobro ? 'Valendo em dobro' : 'Valer em dobro' }, { id: 'sair', l: 'Voltar aos jogos' }];
-  return MENU.map(([id, e, l]) => ({ id, l: `${e} ${l}`, p: 1 }));
+  if (H.menu === 'temas') return [...temas().map(t => ({ id: t.id, l: t.nome, i: t.e, p: 1 })), { id: 'qtd', l: `${H.qtd} perguntas` }, { id: 'sair', l: 'Voltar aos jogos' }];
+  return MENU.map(([id, e, l]) => ({ id, l, i: e, p: 1 }));
 };
 function executa(a) {
+  if (a === 'sair' && H.G && resultado(H.G).length) { paraFesta(); abrePodio(H.G); return muda(); }
   if (a === 'sair') { H.G = null; H.menu = ''; H.brinde = ''; paraFesta(); globalThis.speechSynthesis?.cancel(); return muda(); }
   if (a === 'brinde') return dlgBrinde();
-  if (a === 'dobro') { H.dobro = !H.dobro; return muda(); }
+  if (a === 'qtd') { H.qtd = { 5: 8, 8: 10, 10: 15, 15: 5 }[H.qtd] || 8; return muda(); }
   if (a === 'temas') { H.G = null; H.menu = 'temas'; paraFesta(); return muda(); }
   if (a.startsWith('tema:')) {
     const t = temas().find(x => x.id === a);
     if (!t) return;
-    const qs = inedito('q' + t.nome, t.q.length, Math.min(5, t.q.length)).map(i => { const [p, ...o] = t.q[i], m = embaralha(o); return { t: p, o: m, c: m.indexOf(o[0]) }; });
-    H.G = { m: 'quiz', k: novoId().slice(0, 8), tema: t.nome, e: t.e, dobro: H.dobro, qs, i: 0, pa: null, an: {}, gn: {}, seg: {}, tot: {} };
-    H.dobro = false; H.menu = ''; fase('c', DUR.c); return muda();
+    H.G = { m: 'quiz', k: novoId().slice(0, 8), tema: t.nome, e: t.e, qs: jogos.quiz.monta(t), i: 0, pa: null, dur: DUR.q, an: {}, gn: {}, seg: {}, tot: {}, cor: {}, meia: {}, ant: [], ord: [] };
+    H.menu = ''; fase('c', DUR.c); return muda();
   }
   if (!H.G) {
     const x = MENU.find(m => m[0] === a);
     if (!x) return;
     if (H.pl.length < x[4]) return avisa(x[4] > 1 ? `Este jogo precisa de pelo menos ${x[4] === 2 ? 'duas' : 'quatro'} pessoas.` : 'Espere alguém entrar pelo QR code.');
     if (a === 'podio' && !ordem()[0]?.x) return avisa('O pódio aparece quando alguém tiver pontos.');
-    H.G = jogos[a].novo(); return muda();
+    H.prova = {}; H.G = jogos[a].novo(); return muda();
   }
   jogos[H.G.m].faz(H.G, a);
   muda();
@@ -569,15 +627,15 @@ const link = () => `${location.origin}/?s=${H.sala}${sufixoLocal}`;
 const qr = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); };
 const topo = () => {
   const G = H.G, j = G && jogos[G.m];
-  poe($('topo'), `<span class="logo">Auê</span><h1>${esc(j ? j.titulo(G) : `Família ${H.fam}`)}</h1><span class="info">${esc(j ? j.info(G) : '')}</span>
+  poe($('topo'), `<span class="logo">Auê</span>${G ? ic(j.icone?.(G) || G.m, 'tico') : ''}<h1>${esc(j ? j.titulo(G) : `Família ${H.fam}`)}</h1><span class="info">${esc(j ? j.info(G) : '')}</span>
     ${G ? `<span class="sala">${esc(location.host)} · sala <b>${H.sala}</b></span>` : ''}${noAr ? '' : '<span class="semrede">Conectando…</span>'}
     <button class="leve" data-d="pessoas">Pessoas</button><button class="leve" data-d="ajustes">Ajustes</button><button class="leve" data-d="cheia">Tela cheia</button>`);
 };
 const inicio = () => {
   const l = ordem(), t = H.menu === 'temas';
   const jogosHtml = t
-    ? `<div class="tit"><h2>Escolha o tema</h2><button class="leve" data-a="dobro" aria-pressed="${H.dobro}">${H.dobro ? '✓ Valendo em dobro' : 'Valer em dobro'}</button><button class="leve" data-a="sair">Voltar</button></div><div class="grade">${temas().map((x, i) => `<button class="jogo k${i % 5}" data-a="${x.id}"><i>${x.e}</i><b>${esc(x.nome)}</b><small>${x.q.length} ${x.q.length === 1 ? 'pergunta' : 'perguntas'}</small></button>`).join('')}</div>${H.minhas.length ? '' : '<p class="dica">Dica: em Ajustes, dá para criar perguntas sobre a própria família.</p>'}`
-    : `<div class="grade">${MENU.map(([id, e, n, d], i) => `<button class="jogo k${i % 5}" data-a="${id}"><i>${e}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
+    ? `<div class="tit"><h2>Escolha o tema</h2><button class="leve" data-a="qtd">${H.qtd} perguntas</button><button class="leve" data-a="sair">Voltar</button></div><div class="grade">${temas().map((x, i) => `<button class="jogo k${i % 5}" data-a="${x.id}"><i>${ic(x.e)}</i><b>${esc(x.nome)}</b><small>${x.q.length + x.v.length} ${x.q.length + x.v.length === 1 ? 'pergunta' : 'perguntas'}</small></button>`).join('')}</div>${H.minhas.length ? '' : '<p class="dica">Dica: em Ajustes, dá para criar perguntas sobre a própria família.</p>'}`
+    : `<div class="grade">${MENU.map(([id, e, n, d], i) => `<button class="jogo k${i % 5}" data-a="${id}"><i>${ic(e)}</i><b>${n}</b><small>${d}</small></button>`).join('')}</div>`;
   return `<div class="inicio"><section class="entrar"><h2>Aponte a câmera e entre</h2><div class="qr">${qr(link())}</div><p>ou abra <b>${esc(location.host)}</b><br>e digite a sala</p><p class="codigo">${H.sala}</p></section>
     <section class="menu">${jogosHtml}</section>
     <section class="rank"><h2>Ranking</h2><ol>${l.map(p => `<li class="${p.x && lugar(p) === 1 ? 'um' : ''} ${vivo(p) ? '' : 'fora'}"><span class="pos">${p.x ? lugar(p) + 'º' : '·'}</span>${pessoa(p)}<b>${fmt(p.x)}</b></li>`).join('') || '<li class="vazio">Quem entrar aparece aqui.</li>'}</ol></section></div>`;
@@ -588,7 +646,7 @@ function desenha() {
   document.body.classList.toggle('jogando', !!G);
   poe($('palco'), j ? j.html(G) : inicio());
   j?.depois?.(G);
-  poe($('acoes'), G ? acoes().filter(a => !a.palco).map(a => `<button class="${a.p ? '' : 'leve'}" data-a="${esc(a.id)}">${esc(a.l)}</button>`).join('') : '');
+  poe($('acoes'), G ? acoes().filter(a => !a.palco).map(a => `<button class="${a.p ? '' : 'leve'}" data-a="${esc(a.id)}">${ic(a.i)}${esc(a.l)}</button>`).join('') : '');
   relogios();
 }
 let seg = -1;
@@ -597,7 +655,7 @@ function relogios() {
   if (!G || G.pa != null) return;
   const l = resta(G), s = Math.ceil(l / 1000), tm = $('tm'), b = $('bar');
   if (tm) tm.textContent = G.m === 'desenho' ? relogio(s) : s;
-  if (b) b.style.width = l / DUR.q * 100 + '%';
+  if (b) b.style.width = l / G.dur * 100 + '%';
   if (s !== seg) { seg = s; if (tm && s > 0 && s <= 5) som.tique(); }
 }
 let voltas = 0;
@@ -620,21 +678,21 @@ document.addEventListener('click', e => {
 
 // ---------- janelas
 const dlg = $('dlg');
-const abre = (html, ao) => { dlg.innerHTML = `<form method="dialog"><button class="x leve" aria-label="Fechar">×</button></form>${html}`; dlg.onclick = e => { if (e.target === dlg) dlg.close(); else { const b = e.target.closest('[data-x]'); if (b) ao(b.dataset.x, b); } }; if (!dlg.open) dlg.showModal(); };
+const abre = (html, ao) => { dlg.innerHTML = `<form method="dialog"><button class="x leve" aria-label="Fechar">${ic('errado')}</button></form>${html}`; dlg.onclick = e => { if (e.target === dlg) dlg.close(); else { const b = e.target.closest('[data-x]'); if (b) ao(b.dataset.x, b); } }; if (!dlg.open) dlg.showModal(); };
 const certeza = (b, f) => { if (b.dataset.ok) return f(); b.dataset.ok = 1; const t = b.textContent; b.textContent = 'Clique de novo para confirmar'; setTimeout(() => { delete b.dataset.ok; b.textContent = t; }, 4000); };
 
 function dlgPessoas() {
   const temBot = H.pl.some(p => p.bot);
   abre(`<h2>Pessoas</h2><p>Dê o controle a alguém para comandar os jogos pelo celular, sem levantar do sofá.</p>
-    <ul class="gente">${H.pl.map(p => `<li>${pessoa(p)}${p.bot ? '<small>robô</small>' : `<button class="${H.ctl === p.p ? '' : 'leve'}" data-x="ctl:${p.p}">${H.ctl === p.p ? '✓ Com o controle' : 'Dar controle'}</button>`}<button class="leve" data-x="tira:${p.p}">Remover</button></li>`).join('') || '<li>Ninguém entrou ainda.</li>'}</ul>
+    <ul class="gente">${H.pl.map(p => `<li>${pessoa(p)}${p.bot ? '<small>robô</small>' : `<button class="${H.ctl === p.p ? '' : 'leve'}" data-x="ctl:${p.p}">${H.ctl === p.p ? 'Com o controle' : 'Dar controle'}</button>`}<button class="leve" data-x="tira:${p.p}">Remover</button></li>`).join('') || '<li>Ninguém entrou ainda.</li>'}</ul>
     <button data-x="robos">${temBot ? 'Tirar os robôs' : 'Testar com 3 robôs'}</button>`, (x, b) => {
     const [a, pid] = x.split(':');
     if (a === 'ctl') H.ctl = H.ctl === pid ? '' : pid;
-    if (a === 'robos') { if (temBot) H.pl = H.pl.filter(p => !p.bot); else for (const [n, e] of [['Vó Lúcia', '👑'], ['Tio Caio', '🤠'], ['Prima Bia', '🦋']]) H.pl.push({ p: publico(novoId()), n, e, sd: ++H.sd, x: 0, bot: true }); }
+    if (a === 'robos') { if (temBot) H.pl = H.pl.filter(p => !p.bot); else for (const [n, e] of [['Vó Lúcia', 'coruja'], ['Tio Caio', 'leao'], ['Prima Bia', 'flamingo']]) H.pl.push({ p: publico(novoId()), n, e, sd: ++H.sd, x: 0, bot: true }); }
     if (a === 'tira') return certeza(b, () => { H.pl = H.pl.filter(p => p.p !== pid); if (H.ctl === pid) H.ctl = ''; saiu(); });
     saiu();
   });
-  const saiu = () => { if (H.G?.m === 'desenho' && !acha(H.G.a)) { if (H.pl.length > 1) H.G = jogos.desenho.novo(); else H.G = null; } if (H.G?.m === 'mimica') { const g = H.G; jogos.mimica.acerta(g); if (H.pl.length < 4) H.G = null; else if (g.ph !== 'cfg' && g.ph !== 'fim' && !acha(g.a)) jogos.mimica.vez(g); } muda(); dlgPessoas(); };
+  const saiu = () => { if (H.G?.m === 'desenho' && !acha(H.G.a)) { if (H.pl.length > 1) H.G = jogos.desenho.novo(); else H.G = null; } if (H.G?.m === 'mimica') { const g = H.G; jogos.mimica.acerta(g); if (H.pl.length < 4) H.G = null; else if (g.ph !== 'cfg' && !acha(g.a)) jogos.mimica.vez(g); } muda(); dlgPessoas(); };
 }
 
 function dlgBrinde() {
@@ -643,6 +701,7 @@ function dlgBrinde() {
   $('ib').focus();
 }
 
+let tipoNovo = 'm';
 function dlgAjustes() {
   const u = H.log.at(-1);
   abre(`<h2>Ajustes</h2>
@@ -650,13 +709,13 @@ function dlgAjustes() {
     <div class="linha"><button class="${H.som ? '' : 'leve'}" data-x="som">Som ${H.som ? 'ligado' : 'desligado'}</button><button class="${H.voz ? '' : 'leve'}" data-x="voz">Voz ${H.voz ? 'ligada' : 'desligada'}</button>
     <label class="lado">Pedra do bingo a cada<select id="rit">${[5, 8, 12].map(n => `<option value="${n}" ${n === H.ritmo ? 'selected' : ''}>${n} segundos</option>`).join('')}</select></label></div>
     <h3>Perguntas da família</h3><p>Viram um tema próprio no quiz. Ficam guardadas só neste computador.</p>
-    <form id="fq"><input name="t" maxlength="140" required placeholder="Ex.: Em que cidade a vó nasceu?" aria-label="Pergunta"><input name="a" maxlength="50" required placeholder="Resposta certa" aria-label="Resposta certa"><input name="b" maxlength="50" required placeholder="Resposta errada" aria-label="Resposta errada 1"><input name="c" maxlength="50" required placeholder="Outra errada" aria-label="Resposta errada 2"><input name="d" maxlength="50" required placeholder="Mais uma errada" aria-label="Resposta errada 3"><button>Adicionar pergunta</button><p id="eq" role="alert"></p></form>
+    <form id="fq"><select name="tipo" aria-label="Tipo de pergunta"><option value="m">Quatro opções</option><option value="v" ${tipoNovo === 'v' ? 'selected' : ''}>Verdadeiro ou falso</option></select><input name="t" maxlength="140" required placeholder="${tipoNovo === 'v' ? 'Ex.: O vô já foi goleiro.' : 'Ex.: Em que cidade a vó nasceu?'}" aria-label="Pergunta">${tipoNovo === 'v' ? '<select name="vf" aria-label="Resposta"><option value="1">É verdadeiro</option><option value="0">É falso</option></select>' : `<input name="a" maxlength="50" required placeholder="Resposta certa" aria-label="Resposta certa"><input name="b" maxlength="50" required placeholder="Resposta errada" aria-label="Resposta errada 1"><input name="c" maxlength="50" required placeholder="Outra errada" aria-label="Resposta errada 2"><input name="d" maxlength="50" required placeholder="Mais uma errada" aria-label="Resposta errada 3">`}<button>Adicionar pergunta</button><p id="eq" role="alert"></p></form>
     <ul class="gente">${H.minhas.map((q, i) => `<li><span class="nm">${esc(q[0])}</span><button class="leve" data-x="apaga:${i}">Apagar</button></li>`).join('')}</ul>
-    <h3>Placar</h3><div class="linha">${u ? `<button class="leve" data-x="desfaz">Desfazer pontos: ${esc(u.l)}</button>` : ''}<button class="leve" data-x="zera">Zerar pontos</button><button class="leve" data-x="sala">Criar outra sala</button></div>`, (x, b) => {
+    <h3>Placar</h3><div class="linha">${u ? `<button class="leve" data-x="desfaz">Desfazer pontos: ${esc(u.l)}</button>` : ''}<button class="leve" data-x="zera">Zerar pontos</button><button class="leve" data-x="sala">Criar outra sala</button></div><p class="credito">Ícones de <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a>, por Lorc, Delapouite e colaboradores (CC BY 3.0).</p>`, (x, b) => {
     const [a, i] = x.split(':');
     if (a === 'som') somLigado(H.som = !H.som);
     if (a === 'voz') vozLigada(H.voz = !H.voz);
-    if (a === 'apaga') { H.minhas.splice(+i, 1); delete H.usadas[`qFamília ${H.fam}`]; }
+    if (a === 'apaga') { H.minhas.splice(+i, 1); delete H.usadas[`qFamília ${H.fam}`]; delete H.usadas[`vFamília ${H.fam}`]; }
     if (a === 'desfaz') { const l = H.log.pop(); for (const [p, v] of Object.entries(l.g)) { const q = acha(p); if (q) q.x -= v; } }
     if (a === 'zera') return certeza(b, () => { H.pl.forEach(p => { p.x = 0; }); H.log = []; muda(); dlgAjustes(); });
     if (a === 'sala') return certeza(b, () => { Object.assign(H, { sala: novaSala(), pl: [], log: [], ctl: '', G: null, menu: '' }); conecta(); muda(); dlg.close(); });
@@ -664,9 +723,12 @@ function dlgAjustes() {
   });
   $('fam').onchange = e => { H.fam = e.target.value.trim() || 'Souza'; muda(); };
   $('rit').onchange = e => { H.ritmo = +e.target.value; muda(); };
+  $('fq').elements.tipo.onchange = e => { tipoNovo = e.target.value; dlgAjustes(); $('fq').elements.t.focus(); };
   $('fq').onsubmit = e => {
     e.preventDefault();
-    const f = new FormData(e.target), q = ['t', 'a', 'b', 'c', 'd'].map(k => f.get(k).trim());
+    const f = new FormData(e.target);
+    if (tipoNovo === 'v') { const t = f.get('t').trim(); if (t) { H.minhas.push([t, f.get('vf') === '1']); muda(); dlgAjustes(); $('fq').elements.t.focus(); } return; }
+    const q = ['t', 'a', 'b', 'c', 'd'].map(k => f.get(k).trim());
     if (q.some(x => !x) || new Set(q.slice(1).map(x => x.toLowerCase())).size < 4) { $('eq').textContent = 'Preencha tudo com quatro respostas diferentes.'; return; }
     H.minhas.push(q); muda(); dlgAjustes(); $('fq').elements.t.focus();
   };

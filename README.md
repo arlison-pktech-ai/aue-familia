@@ -16,6 +16,8 @@ Quem souber o código da sala consegue entrar nela, então não use para nada si
 O projeto gratuito do Supabase pausa depois de alguns dias sem uso. Se os celulares não conectarem, abra o painel do
 Supabase e clique em "Restore project".
 
+A contagem da virada segue o horário de Manaus (`proximaVirada` em `src/comum.js`).
+
 ## Desenvolvimento
 
 ```
@@ -27,3 +29,5 @@ Para testar sem internet, em abas do mesmo navegador: `/telao?local` e `/?s=CÓD
 
 As perguntas ficam em `src/conteudo.js`. O endereço e a chave publicável do Supabase ficam em `src/config.js` e podem ser
 trocados por `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`.
+
+Ícones: [game-icons.net](https://game-icons.net), por Lorc, Delapouite e colaboradores, licença CC BY 3.0. Para trocar, veja `scripts/icones.mjs`.

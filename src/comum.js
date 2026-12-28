@@ -1,3 +1,5 @@
+import { ICONES } from './icones.js';
+
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 export const fmt = n => n.toLocaleString('pt-BR');
@@ -22,7 +24,7 @@ const fluxo = chave => {
 };
 export const cifra = (t, chave) => { const f = fluxo(chave); return Array.from(t, (_, i) => t.charCodeAt(i) ^ f()); };
 export const decifra = (l, chave) => { const f = fluxo(chave); return String.fromCharCode(...l.map(n => n ^ f())); };
-export const TIMES = [['Amarelo', '🟡'], ['Rosa', '🩷'], ['Verde', '🟢'], ['Laranja', '🟠']];
+export const TIMES = ['Amarelo', 'Rosa', 'Verde', 'Laranja'];
 
 /** Id público do jogador: o secreto só vai do celular para o telão. */
 export const publico = id => {
@@ -31,8 +33,11 @@ export const publico = id => {
   return 'p' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
 };
 
-export const AVATARES = ['🦜', '🐆', '🦥', '🐊', '🐬', '🦋', '🐢', '🐒', '🦩', '🐝', '🍍', '🥥', '🌵', '🌶️', '🥁', '🎸', '⚽', '🛶', '👑', '🎩', '🤠', '😎', '🤖', '👻'];
-export const REACOES = ['😂', '👏', '❤️', '😱', '🔥'];
+export const AVATARES = ['papagaio', 'tucano', 'flamingo', 'pinguim', 'coruja', 'tigre', 'leao', 'panda', 'jacare', 'golfinho', 'polvo', 'abelha', 'tartaruga', 'macaco', 'raposa', 'elefante', 'unicornio', 'dino', 'abacaxi', 'guitarra', 'bobo', 'ninja', 'pirata', 'astronauta'];
+export const REACOES = ['festa', 'palmas', 'coracao', 'raio', 'fogo'];
+export const ic = (n, c = '') => (ICONES[n] ? `<svg class="ic ${c}" viewBox="0 0 512 512" aria-hidden="true">${ICONES[n]}</svg>` : '');
+/** Medalhão do jogador. */
+export const medalha = e => { const i = Math.max(0, AVATARES.indexOf(e)); return `<span class="av v${i % 5}">${ic(AVATARES[i])}</span>`; };
 export const LETRAS = 'ABCD';
 export const relogio = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 export const falta = s => {
@@ -91,4 +96,11 @@ export const acertou = (palpite, certa) => {
   const p = palavras(palpite), c = palavras(certa);
   const n = c.filter(x => p.some(y => igual(x, y))).length;
   return c.length > 0 && n >= (c.length > 2 ? c.length - 1 : c.length);
+};
+
+// ---------- horário: o app inteiro segue Manaus (UTC-4, sem horário de verão), seja qual for o fuso do aparelho
+const MANAUS = 4 * 3600e3;
+export const proximaVirada = (agora = Date.now()) => {
+  const ano = new Date(agora - MANAUS).getUTCFullYear() + 1;
+  return { ano, em: Date.UTC(ano, 0, 1) + MANAUS };
 };

@@ -1,6 +1,7 @@
 // Conteúdo dos jogos. Em cada pergunta do quiz, a primeira opção é a certa: a ordem é embaralhada na hora.
+// Em "v" ficam as frases de verdadeiro ou falso.
 export const TEMAS = [
-  { nome: "Natal", e: '🎄', q: [
+  { nome: "Natal", e: 'natal', q: [
     ["De que país vem a tradição do panetone?","Itália","Portugal","França","Alemanha"],
     ["Quantas renas puxam o trenó do Papai Noel, contando com o Rodolfo?","9","6","8","12"],
     ["Que presentes os Reis Magos levaram a Jesus?","Ouro, incenso e mirra","Ouro, prata e bronze","Pão, vinho e azeite","Seda, mel e incenso"],
@@ -11,8 +12,15 @@ export const TEMAS = [
     ["São Nicolau, que inspirou o Papai Noel, era o quê?","Bispo","Rei","Carpinteiro","Marinheiro"],
     ["Como se diz “Feliz Natal” em espanhol?","Feliz Navidad","Buon Natale","Joyeux Noël","Buena Noche"],
     ["Em que cidade da Finlândia fica a famosa Vila do Papai Noel?","Rovaniemi","Helsinque","Turku","Tampere"],
+  ], v: [
+    ["A música “Noite Feliz” nasceu na Áustria.", true],
+    ["São Francisco de Assis ajudou a popularizar o presépio.", true],
+    ["Na Austrália, o Natal cai no verão.", true],
+    ["A Bíblia diz que os Reis Magos eram exatamente três.", false],
+    ["Segundo a tradição, o Papai Noel mora no Polo Sul.", false],
+    ["O peru é uma ave que veio da Turquia.", false],
   ] },
-  { nome: "Brasil", e: '🇧🇷', q: [
+  { nome: "Brasil", e: 'brasil', q: [
     ["Qual é o maior estado do Brasil em área?","Amazonas","Pará","Mato Grosso","Minas Gerais"],
     ["Quais rios formam o Encontro das Águas, em Manaus?","Negro e Solimões","Madeira e Purus","Tapajós e Xingu","Branco e Juruá"],
     ["Qual cidade era a capital do Brasil logo antes de Brasília?","Rio de Janeiro","Salvador","São Paulo","Ouro Preto"],
@@ -23,8 +31,15 @@ export const TEMAS = [
     ["Quem escreveu “Dom Casmurro”?","Machado de Assis","José de Alencar","Jorge Amado","Graciliano Ramos"],
     ["Qual é a capital do Rio Grande do Norte?","Natal","Fortaleza","João Pessoa","Maceió"],
     ["De qual planta sai a tinta vermelha usada na pintura corporal indígena?","Urucum","Jenipapo","Guaraná","Açaí"],
+  ], v: [
+    ["O Brasil faz fronteira com o Chile.", false],
+    ["A capital do Acre é Rio Branco.", true],
+    ["O Brasil foi o último país das Américas a abolir a escravidão.", true],
+    ["Fernando de Noronha pertence à Bahia.", false],
+    ["O rio São Francisco nasce em Minas Gerais.", true],
+    ["O Pantanal fica na região Nordeste.", false],
   ] },
-  { nome: "Volta ao mundo", e: '🌎', q: [
+  { nome: "Volta ao mundo", e: 'mundo', q: [
     ["Qual é o maior oceano do planeta?","Pacífico","Atlântico","Índico","Ártico"],
     ["Qual é a capital da Austrália?","Camberra","Sydney","Melbourne","Perth"],
     ["Qual é o maior país do mundo em área?","Rússia","Canadá","China","Estados Unidos"],
@@ -35,8 +50,15 @@ export const TEMAS = [
     ["Qual é o menor país do mundo?","Vaticano","Mônaco","Malta","San Marino"],
     ["Qual é a língua oficial do Egito?","Árabe","Hebraico","Persa","Turco"],
     ["Qual é a capital do Canadá?","Ottawa","Toronto","Montreal","Vancouver"],
+  ], v: [
+    ["A Groenlândia é a maior ilha do mundo.", true],
+    ["A África é um país.", false],
+    ["A Rússia fica em dois continentes.", true],
+    ["A capital da Turquia é Istambul.", false],
+    ["O México fica na América do Sul.", false],
+    ["A Muralha da China fica na Ásia.", true],
   ] },
-  { nome: "Ciência e bichos", e: '🔬', q: [
+  { nome: "Ciência e bichos", e: 'ciencia', q: [
     ["Qual é conhecido como o planeta vermelho?","Marte","Vênus","Saturno","Mercúrio"],
     ["Quantos corações tem um polvo?","3","1","2","8"],
     ["Qual é o maior animal do mundo?","Baleia-azul","Elefante-africano","Tubarão-baleia","Girafa"],
@@ -47,8 +69,15 @@ export const TEMAS = [
     ["Que gás as plantas retiram do ar para fazer fotossíntese?","Gás carbônico","Oxigênio","Nitrogênio","Hélio"],
     ["Qual é o animal terrestre mais rápido?","Guepardo","Leão","Cavalo","Avestruz"],
     ["Qual é o maior planeta do Sistema Solar?","Júpiter","Saturno","Netuno","Terra"],
+  ], v: [
+    ["O Sol é uma estrela.", true],
+    ["As aranhas têm seis patas.", false],
+    ["Os golfinhos são peixes.", false],
+    ["Os morcegos são cegos.", false],
+    ["Vênus é o planeta mais quente do Sistema Solar.", true],
+    ["A luz viaja mais rápido que o som.", true],
   ] },
-  { nome: "Música, TV e esporte", e: '🎵', q: [
+  { nome: "Música, TV e esporte", e: 'musica', q: [
     ["Em que ano a seleção brasileira conquistou o penta?","2002","1998","1994","2006"],
     ["Quantos jogadores cada time de vôlei tem em quadra?","6","5","7","11"],
     ["Que dupla eternizou a música “Evidências”?","Chitãozinho & Xororó","Zezé Di Camargo & Luciano","Bruno & Marrone","Leandro & Leonardo"],
@@ -59,8 +88,15 @@ export const TEMAS = [
     ["Que cidade recebeu os Jogos Olímpicos realizados em 2021?","Tóquio","Pequim","Londres","Paris"],
     ["Quem compôs “Garota de Ipanema”?","Tom Jobim e Vinicius de Moraes","Caetano e Gil","Roberto e Erasmo","Toquinho e Chico"],
     ["No basquete, quanto vale a cesta de fora do arco?","3 pontos","1 ponto","2 pontos","4 pontos"],
+  ], v: [
+    ["Ayrton Senna foi três vezes campeão mundial de Fórmula 1.", true],
+    ["Os Beatles nasceram em Liverpool.", true],
+    ["O violino tem seis cordas.", false],
+    ["Uma maratona tem cerca de 42 quilômetros.", true],
+    ["Silvio Santos era o dono da TV Globo.", false],
+    ["Um time de futebol entra em campo com 12 jogadores.", false],
   ] },
-  { nome: "Virada", e: '🎆', q: [
+  { nome: "Virada", e: 'brinde', q: [
     ["Que cor de roupa é tradição usar na virada, no Brasil?","Branco","Preto","Roxo","Marrom"],
     ["Quantas ondas a tradição manda pular na virada?","7","3","12","9"],
     ["Quantas uvas os espanhóis comem à meia-noite do dia 31?","12","7","6","24"],
@@ -71,8 +107,15 @@ export const TEMAS = [
     ["Que orixá recebe oferendas no mar na virada?","Iemanjá","Xangô","Oxóssi","Ogum"],
     ["Qual destes países chega primeiro ao Ano Novo?","Nova Zelândia","Japão","Portugal","Brasil"],
     ["Quantos dias tem um ano bissexto?","366","365","364","360"],
+  ], v: [
+    ["No Brasil, o Ano Novo chega primeiro a Fernando de Noronha.", true],
+    ["O Ano Novo chinês cai sempre em 1º de janeiro.", false],
+    ["A corrida de São Silvestre já foi disputada à noite.", true],
+    ["O dia 1º de janeiro é feriado nacional no Brasil.", true],
+    ["Manaus comemora a virada antes de São Paulo.", false],
+    ["Dezembro tem 30 dias.", false],
   ] },
-  { nome: "À mesa", e: '🍽️', q: [
+  { nome: "À mesa", e: 'mesa', q: [
     ["Com que se faz a massa do pão de queijo?","Polvilho","Farinha de trigo","Fubá","Aveia"],
     ["Que feijão vai na feijoada carioca?","Preto","Branco","Fradinho","Verde"],
     ["Que leite vai no brigadeiro?","Condensado","De coco","De soja","Fermentado"],
@@ -83,6 +126,13 @@ export const TEMAS = [
     ["De que fruta vem a passa?","Uva","Ameixa","Figo","Cereja"],
     ["Que queijo vai na pizza margherita?","Muçarela","Gorgonzola","Provolone","Cheddar"],
     ["Qual destes estados é famoso pelo chimarrão?","Rio Grande do Sul","Bahia","Pará","Ceará"],
+  ], v: [
+    ["Para a botânica, o tomate é um fruto.", true],
+    ["O amendoim nasce em árvore.", false],
+    ["A mandioca também é chamada de macaxeira.", true],
+    ["O brigadeiro nasceu em Portugal.", false],
+    ["O chocolate é feito do cacau.", true],
+    ["O abacaxi dá em árvore, como a manga.", false],
   ] },
 ];
 
@@ -184,14 +234,14 @@ export const QUEM = [
 
 // Imagem e ação: um baralho por tema. Todas as palavras servem para mímica e para desenho.
 export const BARALHOS = [
-  { nome: "Animais", e: '🐾', w: ["Gato", "Cachorro", "Elefante", "Macaco", "Galinha", "Cobra", "Canguru", "Pinguim", "Jacaré", "Borboleta", "Cavalo", "Tartaruga", "Caranguejo", "Girafa", "Sapo", "Leão", "Morcego", "Polvo", "Preguiça", "Tamanduá", "Papagaio", "Formiga", "Tubarão", "Avestruz", "Coelho", "Onça-pintada", "Mosquito", "Pavão"] },
-  { nome: "Ações", e: '🏃', w: ["Escovar os dentes", "Trocar pneu", "Lavar louça", "Tomar injeção", "Andar de bicicleta", "Pescar", "Dirigir ônibus", "Passar roupa", "Fazer a barba", "Embalar bebê", "Tirar selfie", "Perder o ônibus", "Matar barata", "Subir escada", "Abrir guarda-chuva no vento", "Montar barraca", "Fritar ovo", "Dançar forró", "Espirrar", "Escorregar na casca de banana", "Procurar o celular", "Descascar cebola", "Pintar parede", "Fugir de abelha", "Comer macarrão", "Passear com cachorro bravo", "Tomar banho gelado", "Estourar pipoca"] },
-  { nome: "Profissões", e: '👩‍🚒', w: ["Dentista", "Bombeiro", "Professora", "Garçom", "Pedreiro", "Médica", "Cabeleireiro", "Piloto de avião", "Cozinheira", "Policial", "Fotógrafo", "Palhaço", "Costureira", "Motoboy", "Carteiro", "Jardineiro", "Astronauta", "Mecânico", "Juiz de futebol", "Maestro", "Veterinária", "Salva-vidas", "Mágico", "Bailarina", "Pescador", "Eletricista", "Repórter", "Feirante"] },
-  { nome: "Filmes e séries", e: '🎬', w: ["Titanic", "O Rei Leão", "Homem-Aranha", "Tropa de Elite", "Procurando Nemo", "Harry Potter", "Cidade de Deus", "O Auto da Compadecida", "Frozen", "Jurassic Park", "Shrek", "Toy Story", "Batman", "Esqueceram de Mim", "Chaves", "Avatar", "Velozes e Furiosos", "Star Wars", "A Grande Família", "Matrix", "Rocky", "Central do Brasil", "Stranger Things", "La Casa de Papel", "Pantera Negra", "Minha Mãe é uma Peça", "King Kong", "O Exorcista"] },
-  { nome: "Objetos", e: '☂️', w: ["Guarda-chuva", "Liquidificador", "Violão", "Tesoura", "Ventilador", "Escova de dentes", "Martelo", "Rede de dormir", "Controle remoto", "Máquina de lavar", "Óculos", "Chuveiro", "Panela de pressão", "Vassoura", "Mala de viagem", "Relógio", "Espelho", "Bola de futebol", "Secador de cabelo", "Geladeira", "Celular", "Escada", "Travesseiro", "Abridor de latas", "Skate", "Bengala", "Binóculo", "Ralador"] },
-  { nome: "Esportes e brincadeiras", e: '⚽', w: ["Futebol", "Vôlei", "Capoeira", "Natação", "Boxe", "Surfe", "Tênis", "Basquete", "Judô", "Ginástica olímpica", "Sinuca", "Esconde-esconde", "Amarelinha", "Pular corda", "Cabo de guerra", "Bolinha de gude", "Empinar pipa", "Queimada", "Boliche", "Halterofilismo", "Corrida de saco", "Arco e flecha", "Golfe", "Xadrez", "Dança das cadeiras", "Pebolim", "Skate", "Salto em altura"] },
-  { nome: "Comidas", e: '🍕', w: ["Pizza", "Feijoada", "Brigadeiro", "Churrasco", "Sorvete", "Pipoca", "Coxinha", "Pastel de feira", "Tapioca", "Sushi", "Melancia", "Milho cozido", "Água de coco", "Espaguete", "Pão de queijo", "Açaí", "Cachorro-quente", "Jaca", "Bolo de aniversário", "Acarajé", "Ovo cozido", "Algodão-doce", "Farofa", "Caranguejada", "Chiclete", "Abacaxi", "Café", "Pimenta"] },
-  { nome: "Lugares", e: '🗺️', w: ["Praia", "Cinema", "Academia", "Dentista", "Aeroporto", "Elevador", "Montanha-russa", "Igreja", "Supermercado", "Escola", "Hospital", "Circo", "Estádio de futebol", "Zoológico", "Cristo Redentor", "Deserto", "Biblioteca", "Banheiro", "Feira livre", "Ônibus lotado", "Piscina", "Cemitério", "Fazenda", "Polo Norte", "Torre de Pisa", "Navio", "Salão de beleza", "Boate"] },
-  { nome: "Personagens", e: '🦸', w: ["Papai Noel", "Super-Homem", "Saci-Pererê", "Cinderela", "Chapeuzinho Vermelho", "Pinóquio", "Drácula", "Mulher-Maravilha", "Peter Pan", "Mickey", "Mônica", "Cebolinha", "Lobo Mau", "Branca de Neve", "Zé Carioca", "Tarzan", "Robin Hood", "Frankenstein", "Curupira", "Hulk", "Pequena Sereia", "Chapolin Colorado", "Zorro", "Sherlock Holmes", "Múmia", "Bela Adormecida", "Rapunzel", "Visconde de Sabugosa"] },
-  { nome: "Festa de fim de ano", e: '🎉', w: ["Amigo secreto", "Pular sete ondas", "Estourar champanhe", "Peru de Natal", "Montar a árvore", "Soltar fogos", "Contagem regressiva", "Desembrulhar presente", "Tio dormindo no sofá", "Foto da família", "Comer uva-passa", "Rena", "Boneco de neve", "Presente errado", "Lavar a louça da ceia", "Abraço da meia-noite", "Criança esperando o Papai Noel", "Brinde", "Roupa branca", "Rabanada", "Pisca-pisca", "Comer lentilha", "Anjo", "Discurso do avô", "Karaokê", "Dieta de janeiro", "Chaminé", "Três Reis Magos"] },
+  { nome: "Animais", e: 'pata', w: ["Gato", "Cachorro", "Elefante", "Macaco", "Galinha", "Cobra", "Canguru", "Pinguim", "Jacaré", "Borboleta", "Cavalo", "Tartaruga", "Caranguejo", "Girafa", "Sapo", "Leão", "Morcego", "Polvo", "Preguiça", "Tamanduá", "Papagaio", "Formiga", "Tubarão", "Avestruz", "Coelho", "Onça-pintada", "Mosquito", "Pavão"] },
+  { nome: "Ações", e: 'acao', w: ["Escovar os dentes", "Trocar pneu", "Lavar louça", "Tomar injeção", "Andar de bicicleta", "Pescar", "Dirigir ônibus", "Passar roupa", "Fazer a barba", "Embalar bebê", "Tirar selfie", "Perder o ônibus", "Matar barata", "Subir escada", "Abrir guarda-chuva no vento", "Montar barraca", "Fritar ovo", "Dançar forró", "Espirrar", "Escorregar na casca de banana", "Procurar o celular", "Descascar cebola", "Pintar parede", "Fugir de abelha", "Comer macarrão", "Passear com cachorro bravo", "Tomar banho gelado", "Estourar pipoca"] },
+  { nome: "Profissões", e: 'profissao', w: ["Dentista", "Bombeiro", "Professora", "Garçom", "Pedreiro", "Médica", "Cabeleireiro", "Piloto de avião", "Cozinheira", "Policial", "Fotógrafo", "Palhaço", "Costureira", "Motoboy", "Carteiro", "Jardineiro", "Astronauta", "Mecânico", "Juiz de futebol", "Maestro", "Veterinária", "Salva-vidas", "Mágico", "Bailarina", "Pescador", "Eletricista", "Repórter", "Feirante"] },
+  { nome: "Filmes e séries", e: 'filme', w: ["Titanic", "O Rei Leão", "Homem-Aranha", "Tropa de Elite", "Procurando Nemo", "Harry Potter", "Cidade de Deus", "O Auto da Compadecida", "Frozen", "Jurassic Park", "Shrek", "Toy Story", "Batman", "Esqueceram de Mim", "Chaves", "Avatar", "Velozes e Furiosos", "Star Wars", "A Grande Família", "Matrix", "Rocky", "Central do Brasil", "Stranger Things", "La Casa de Papel", "Pantera Negra", "Minha Mãe é uma Peça", "King Kong", "O Exorcista"] },
+  { nome: "Objetos", e: 'objeto', w: ["Guarda-chuva", "Liquidificador", "Violão", "Tesoura", "Ventilador", "Escova de dentes", "Martelo", "Rede de dormir", "Controle remoto", "Máquina de lavar", "Óculos", "Chuveiro", "Panela de pressão", "Vassoura", "Mala de viagem", "Relógio", "Espelho", "Bola de futebol", "Secador de cabelo", "Geladeira", "Celular", "Escada", "Travesseiro", "Abridor de latas", "Skate", "Bengala", "Binóculo", "Ralador"] },
+  { nome: "Esportes e brincadeiras", e: 'esporte', w: ["Futebol", "Vôlei", "Capoeira", "Natação", "Boxe", "Surfe", "Tênis", "Basquete", "Judô", "Ginástica olímpica", "Sinuca", "Esconde-esconde", "Amarelinha", "Pular corda", "Cabo de guerra", "Bolinha de gude", "Empinar pipa", "Queimada", "Boliche", "Halterofilismo", "Corrida de saco", "Arco e flecha", "Golfe", "Xadrez", "Dança das cadeiras", "Pebolim", "Skate", "Salto em altura"] },
+  { nome: "Comidas", e: 'comida', w: ["Pizza", "Feijoada", "Brigadeiro", "Churrasco", "Sorvete", "Pipoca", "Coxinha", "Pastel de feira", "Tapioca", "Sushi", "Melancia", "Milho cozido", "Água de coco", "Espaguete", "Pão de queijo", "Açaí", "Cachorro-quente", "Jaca", "Bolo de aniversário", "Acarajé", "Ovo cozido", "Algodão-doce", "Farofa", "Caranguejada", "Chiclete", "Abacaxi", "Café", "Pimenta"] },
+  { nome: "Lugares", e: 'lugar', w: ["Praia", "Cinema", "Academia", "Dentista", "Aeroporto", "Elevador", "Montanha-russa", "Igreja", "Supermercado", "Escola", "Hospital", "Circo", "Estádio de futebol", "Zoológico", "Cristo Redentor", "Deserto", "Biblioteca", "Banheiro", "Feira livre", "Ônibus lotado", "Piscina", "Cemitério", "Fazenda", "Polo Norte", "Torre de Pisa", "Navio", "Salão de beleza", "Boate"] },
+  { nome: "Personagens", e: 'personagem', w: ["Papai Noel", "Super-Homem", "Saci-Pererê", "Cinderela", "Chapeuzinho Vermelho", "Pinóquio", "Drácula", "Mulher-Maravilha", "Peter Pan", "Mickey", "Mônica", "Cebolinha", "Lobo Mau", "Branca de Neve", "Zé Carioca", "Tarzan", "Robin Hood", "Frankenstein", "Curupira", "Hulk", "Pequena Sereia", "Chapolin Colorado", "Zorro", "Sherlock Holmes", "Múmia", "Bela Adormecida", "Rapunzel", "Visconde de Sabugosa"] },
+  { nome: "Festa de fim de ano", e: 'festa', w: ["Amigo secreto", "Pular sete ondas", "Estourar champanhe", "Peru de Natal", "Montar a árvore", "Soltar fogos", "Contagem regressiva", "Desembrulhar presente", "Tio dormindo no sofá", "Foto da família", "Comer uva-passa", "Rena", "Boneco de neve", "Presente errado", "Lavar a louça da ceia", "Abraço da meia-noite", "Criança esperando o Papai Noel", "Brinde", "Roupa branca", "Rabanada", "Pisca-pisca", "Comer lentilha", "Anjo", "Discurso do avô", "Karaokê", "Dieta de janeiro", "Chaminé", "Três Reis Magos"] },
 ];
