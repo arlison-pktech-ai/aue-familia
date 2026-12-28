@@ -10,14 +10,15 @@ const NOMES = {
   elefante: 'elephant-head', unicornio: 'unicorn', dino: 'dinosaur-rex', abacaxi: 'pineapple', guitarra: 'guitar', bobo: 'jester-hat', ninja: 'ninja-head',
   pirata: 'pirate-captain', astronauta: 'astronaut-helmet',
   // jogos
-  quiz: 'brain', bingo: 'marbles', desenho: 'pencil', mimica: 'drama-masks', mosca: 'bullseye', quem: 'three-friends', loteria: 'perspective-dice-six-faces-random', podio: 'podium-winner', virada: 'firework-rocket',
+  quiz: 'brain', bingo: 'marbles', desenho: 'pencil', mimica: 'drama-masks', mosca: 'bullseye', quem: 'three-friends', loteria: 'perspective-dice-six-faces-random', podio: 'podium-winner', virada: 'firework-rocket', stop: 'stop-sign',
   // temas
   misturado: 'card-random', familia: 'family-house', natal: 'pine-tree', brasil: 'brazil-flag', mundo: 'earth-america', ciencia: 'microscope', musica: 'musical-notes', brinde: 'champagne-cork', mesa: 'hot-meal',
   pata: 'paw-print', acao: 'run', profissao: 'chef-toque', filme: 'clapperboard', objeto: 'umbrella', esporte: 'soccer-ball', comida: 'pizza-slice', lugar: 'treasure-map', personagem: 'cape', festa: 'party-popper',
+  nome: 'talk', praia: 'beach-ball', marca: 'price-tag', tio: 'mustache', presente: 'present',
   // reações
   palmas: 'high-five', coracao: 'hearts', fogo: 'flame',
   // interface
-  certo: 'check-mark', errado: 'cross-mark', estrela: 'round-star', raio: 'focused-lightning', coringa: 'card-joker', controle: 'gamepad', relogio: 'stopwatch', pausa: 'pause-button', trofeu: 'trophy', coroa: 'crown', borracha: 'soap', seta: 'plain-arrow',
+  aposta: 'two-coins', certo: 'check-mark', errado: 'cross-mark', estrela: 'round-star', raio: 'focused-lightning', coringa: 'card-joker', controle: 'gamepad', relogio: 'stopwatch', pausa: 'pause-button', trofeu: 'trophy', coroa: 'crown', borracha: 'soap', seta: 'plain-arrow',
 };
 // desenhados para o app
 const PROPRIOS = {

@@ -2,13 +2,13 @@ import './estilo.css';
 import { celular as abreRede } from './rede.js';
 import {
   $, esc, fmt, novoId, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, sorteia,
-  cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, decifra, TIMES, ic, medalha,
+  cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, decifra, TIMES, ic, medalha, APOSTAS, valorAposta, sinal, valeStop,
 } from './comum.js';
 
 const URLP = new URLSearchParams(location.search);
 // ?eu=2 separa jogadores em abas do mesmo navegador, só para testes
 const CHAVE = 'aue-celular' + (URLP.get('eu') || '');
-const P = carrega(CHAVE, { id: '', n: '', e: '', sala: '', marcas: null, bilhete: null });
+const P = carrega(CHAVE, { id: '', n: '', e: '', sala: '', marcas: null, bilhete: null, stop: null });
 P.id ||= novoId();
 if (!AVATARES.includes(P.e)) P.e = sorteia(AVATARES);
 const salva = () => guarda(CHAVE, P);
@@ -46,19 +46,26 @@ const telas = {
       if (g.ph === 'd') return espera('Esta vale em dobro!', '<b class="gigante">2x</b>', 'raio');
       if (g.ph === 'r') return this.ranking(g);
       nova(g.k);
+      if (g.ph === 'b') {
+        const t = g.tot[EU] || 0, foi = resp.ap != null || g.dn.includes(EU);
+        return `<div class="cartao"><p class="fio"><span>Rodada final</span><span>Você tem ${fmt(t)}</span></p><div class="trilho"><i id="bar"></i></div><h2>Quanto você aposta na última pergunta?</h2><p>${t < 500 ? 'Você joga com 500 emprestados: se acertar, ganha; se errar, não fica devendo.' : 'Se acertar, ganha o que apostou. Se errar, perde.'}</p>
+          <div class="apostas">${APOSTAS.map((n, i) => `<button data-ap="${i}" class="${resp.ap === i ? 'on' : ''}" ${foi ? 'disabled' : ''}><b>${fmt(valorAposta(t, i))}</b>${n}</button>`).join('')}</div><p class="msg" aria-live="polite">${foi ? 'Aposta feita! A pergunta já vem.' : ''}</p></div>`;
+      }
       const m = resp.o ?? g.dn[EU], a = g.ph === 'a', foi = m != null, fora = g.meia[EU] || [], cor = !g.vf && !a && !foi && !g.cor.includes(EU);
-      return `<div class="cartao"><p class="fio"><span>Pergunta ${g.i + 1} de ${g.n}</span>${g.x2 ? `<span class="x2">${ic('raio')}Vale 2x</span>` : ''}</p>${a ? '' : '<div class="trilho"><i id="bar"></i></div>'}<h2>${esc(g.t)}</h2>
+      return `<div class="cartao"><p class="fio"><span>Pergunta ${g.i + 1} de ${g.n}</span>${g.x2 ? `<span class="x2">${ic('raio')}Vale 2x</span>` : ''}${g.ap ? `<span class="x2">${ic('aposta')}Valendo a aposta</span>` : ''}</p>${a ? '' : '<div class="trilho"><i id="bar"></i></div>'}<h2>${esc(g.t)}</h2>
         <div class="ops ${foi || a ? 'fim' : ''} ${g.vf ? 'duas' : ''}">${g.o.map((x, i) => `<button class="op ${g.vf ? 'f' : 'o'}${i} ${m === i ? 'minha' : ''} ${a && i === g.c ? 'ok' : ''} ${fora.includes(i) ? 'fora' : ''}" data-o="${i}" ${foi || a || fora.includes(i) ? 'disabled' : ''}><b>${a && i === g.c ? ic('certo') : g.vf ? ic(i ? 'errado' : 'certo') : LETRAS[i]}</b><span>${esc(x)}</span></button>`).join('')}</div>
         ${cor ? `<button class="leve coringa" data-meia="1" ${resp.meia ? 'disabled' : ''}>${ic('coringa')}Coringa: tirar duas erradas</button>` : ''}
-        <p class="msg ${a && g.gn[EU] ? 'bom' : ''}" aria-live="polite">${a ? (!foi ? 'O tempo acabou!' : g.gn[EU] ? `Acertou! +${fmt(g.gn[EU])}${g.seg[EU] > 1 ? ` · ${g.seg[EU]} seguidas ${ic('fogo')}` : ''}` : 'Não foi dessa vez.') : foi ? 'Resposta enviada! Olhe o telão.' : ''}</p></div>`;
+        <p class="msg ${a && g.gn[EU] > 0 ? 'bom' : ''}" aria-live="polite">${a && g.ap ? this.acerto(g, m) : a ? (!foi ? 'O tempo acabou!' : g.gn[EU] ? `Acertou! +${fmt(g.gn[EU])}${g.seg[EU] > 1 ? ` · ${g.seg[EU]} seguidas ${ic('fogo')}` : ''}` : 'Não foi dessa vez.') : foi ? 'Resposta enviada! Olhe o telão.' : ''}</p></div>`;
     },
+    acerto: (g, m) => { const v = g.gn[EU] || 0; return `${m == null ? 'O tempo acabou!' : m === g.c ? 'Acertou!' : 'Errou.'} ${v ? `${v > 0 ? 'Ganhou' : 'Perdeu'} ${fmt(Math.abs(v))}.` : 'Seus pontos não mudaram.'}`; },
     ranking(g) {
       const t = i => g.tot[i] || 0, pos = 1 + g.ord.filter(i => t(i) > t(EU)).length, d = g.ant.indexOf(EU) - g.ord.indexOf(EU);
       const l = g.ord.map(i => S.pl.find(p => p.i === i)).filter(Boolean);
-      return `<div class="cartao centro"><h2>${t(EU) ? `Você está em ${pos}º neste quiz` : 'Você ainda não pontuou'}</h2>${g.i && d ? `<p class="faz">${d > 0 ? `Subiu ${d} ${d > 1 ? 'posições' : 'posição'}!` : `Caiu ${-d} ${d < -1 ? 'posições' : 'posição'}.`}</p>` : ''}<ol class="rk">${l.map(p => `<li class="${p.i === EU ? 'eu' : ''}">${medalha(p.e)}<span class="nm">${esc(p.n)}</span><b>${fmt(t(p.i))}</b></li>`).join('')}</ol></div>`;
+      return `<div class="cartao centro"><h2>${t(EU) ? `Você está em ${pos}º no ${S.m === 'stop' ? 'Stop' : 'quiz'}` : 'Você ainda não pontuou'}</h2>${g.i && d ? `<p class="faz">${d > 0 ? `Subiu ${d} ${d > 1 ? 'posições' : 'posição'}!` : `Caiu ${-d} ${d < -1 ? 'posições' : 'posição'}.`}</p>` : ''}${g.gn[EU] ? `<p class="msg ${g.gn[EU] > 0 ? 'bom' : ''}">${sinal(g.gn[EU])}</p>` : ''}<ol class="rk">${l.map(p => `<li class="${p.i === EU ? 'eu' : ''}">${medalha(p.e)}<span class="nm">${esc(p.n)}</span><b>${fmt(t(p.i))}</b></li>`).join('')}</ol></div>`;
     },
-    muda(g, a) { if (g.ph === 'a' && a?.ph !== 'a') vibra(g.gn[EU] ? [60, 40, 60] : 200); if (g.ph === 'q' && a?.ph !== 'q') vibra(40); if (g.ph === 'd' && a?.ph !== 'd') vibra([40, 40, 40, 40, 120]); },
+    muda(g, a) { if (g.ph === 'a' && a?.ph !== 'a') vibra(g.gn[EU] > 0 ? [60, 40, 60] : 200); if (g.ph === 'q' && a?.ph !== 'q') vibra(40); if ((g.ph === 'd' || g.ph === 'b') && a?.ph !== g.ph) vibra([40, 40, 40, 40, 120]); },
     clica(g, d) {
+      if (g.ph === 'b' && d.ap && resp.ap == null) { resp.ap = +d.ap; vibra(20); rede.envia({ t: 'apo', id: P.id, k: g.k, v: resp.ap }); return pinta(); }
       if (g.ph !== 'q') return;
       if (d.meia && !resp.meia) { resp.meia = 1; vibra(20); rede.envia({ t: 'meia', id: P.id, k: g.k }); return pinta(); }
       if (d.o == null || resp.o != null) return;
@@ -130,6 +137,49 @@ const telas = {
     muda(g, a) { telas.desenho.muda(g, a); if (g.ph === 'r' && a?.ph === 'v' && g.a === EU) vibra([60, 40, 120]); },
     depois(g) { const cv = $('cv'); if (cv && !cv._ok) prepara(cv); },
     clica(g, d, b) { if (d.mim) { vibra(20); b.disabled = true; rede.envia({ t: 'mim', id: P.id, k: g.k, a: d.mim }); } else telas.desenho.clica(g, d, b); },
+  },
+
+  stop: {
+    html(g) {
+      if (g.ph === 'cfg') return espera('Stop!', `<p>Nesta partida valem:</p><p class="faz">${g.ct.map(esc).join('<br>')}</p><p>O jogo já vai começar.</p>`, 'stop');
+      if (g.ph === 'l') return espera('Sorteando a letra…', '<p>Prepare os dedos!</p>', 'stop');
+      if (g.ph === 'f') return espera('STOP!', `<p>${g.quem === EU ? 'Você terminou primeiro!' : g.quem ? `${esc(nome(g.quem))} terminou primeiro.` : 'Acabou o tempo.'}</p>`, 'stop');
+      if (g.ph === 'r') return telas.quiz.ranking(g);
+      if (g.ph === 'w') return `<form class="cartao stf" id="fst"><p class="fio"><span>Tudo com a letra</span><b id="tm"></b></p><b class="letra">${g.l}</b><div class="trilho"><i id="bar"></i></div>
+        ${g.ct.map(([n, e], i) => `<label><span>${ic(e)} ${esc(n)}</span><input data-st="${i}" maxlength="30" autocomplete="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="${i < g.ct.length - 1 ? 'next' : 'done'}"></label>`).join('')}
+        <button type="button" class="grita" data-stop="1">STOP!</button><p class="msg" id="msg" aria-live="polite"></p></form>`;
+      const [n, e] = g.ct[g.ci], dono = S.ctl === EU;
+      return `<div class="cartao"><p class="fio"><span>Categoria ${g.ci + 1} de ${g.ct.length}</span><span>Letra ${g.l}</span></p><h2>${ic(e)} ${esc(n)}</h2><p>${dono ? 'Você organiza: toque para aceitar ou anular uma resposta.' : 'Alguma resposta não vale? Conteste.'}</p>
+        <ul class="julga">${g.gr.map(x => { const meu = x.q.includes(EU), v = x.votos.includes(EU); return `<li class="${x.vale ? '' : 'nao'}"><div><b>${esc(x.t)}</b><small>${x.q.map(i => esc(nome(i))).join(', ')}</small></div><em>${x.vale ? '+' + x.pts : 'não vale'}</em>${dono || !meu ? `<button class="${v ? '' : 'leve'}" data-con="${esc(x.c)}">${dono ? (x.vale ? 'Anular' : 'Aceitar') : v ? 'Contestada' : 'Contestar'}</button>` : ''}</li>`; }).join('') || '<li>Ninguém respondeu esta.</li>'}</ul></div>`;
+    },
+    guarda(g) { if (P.stop?.k !== g.k) { P.stop = { k: g.k, r: g.ct.map(() => '') }; salva(); } return P.stop.r; },
+    manda(g, t = 'sto') { clearTimeout(this.pe); rede.envia({ t, id: P.id, k: g.k, r: P.stop.r }); },
+    muda(g, a) {
+      if (a?.ph === 'w' && g.k === a.k && g.ph !== 'w' && P.stop?.k === g.k) this.manda(g);
+      if (g.ph === 'w' && a?.ph !== 'w') vibra([60, 40, 60]);
+      if (g.ph === 'f' && a?.ph !== 'f') vibra(400);
+    },
+    depois(g) {
+      const f = $('fst');
+      if (!f || f._k === g.k) return;
+      f._k = g.k;
+      // guarda cada letra digitada: se o celular recarregar, nada se perde
+      const r = this.guarda(g);
+      for (const c of f.querySelectorAll('[data-st]')) {
+        c.value = r[c.dataset.st];
+        c.oninput = () => { r[c.dataset.st] = c.value; salva(); clearTimeout(this.pe); this.pe = setTimeout(() => S.g?.k === g.k && S.g.ph === 'w' && this.manda(g), 1200); };
+      }
+    },
+    proximo() { const l = [...document.querySelectorAll('[data-st]')], i = l.indexOf(document.activeElement); (l.slice(i + 1).find(x => !x.value) || document.activeElement).focus(); if (i === l.length - 1) document.activeElement.blur(); },
+    clica(g, d) {
+      if (d.stop) {
+        const falta = g.ct.findIndex((_, i) => !valeStop(P.stop.r[i], g.l));
+        if (falta < 0) { vibra(100); aviso('Enviando…'); return this.manda(g, 'stop'); }
+        aviso(`${g.ct[falta][0]}: ${P.stop.r[falta].trim() ? `precisa começar com ${g.l}` : 'falta preencher'}.`);
+        document.querySelector(`[data-st="${falta}"]`).focus();
+      }
+      if (d.con) { vibra(20); rede.envia({ t: 'con', id: P.id, k: g.k, ci: g.ci, c: d.con }); }
+    },
   },
 
   loteria: {
@@ -254,6 +304,7 @@ document.addEventListener('submit', e => {
   const f = e.target.id;
   if (f === 'fs') { const c = limpa($('cod').value); if (c.length === 4) location.href = `/?s=${c}`; else $('cod').focus(); }
   if (f === 'fn') { P.n = $('nome').value.trim(); if (!P.n) return $('nome').focus(); salva(); pedindo = Date.now(); rede.envia({ t: 'join', id: P.id, n: P.n, e: P.e }); setTimeout(pinta, 4100); navigator.wakeLock?.request('screen').catch(() => {}); pinta(); }
+  if (f === 'fst') telas.stop.proximo();
   if (f === 'fg') { const g = $('gue').value.trim(); if (!g) return; $('gue').value = ''; aviso('Enviado…'); rede.envia({ t: 'gue', id: P.id, k: S.g.k, g }); }
   if (f === 'fm') { const v = $('num').value.replace(/\D/g, ''); if (!v) return $('num').focus(); resp.n = +v; $('num').blur(); rede.envia({ t: 'num', id: P.id, k: S.g.k, n: +v }); pinta(); }
 });

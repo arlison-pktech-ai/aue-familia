@@ -98,6 +98,18 @@ export const acertou = (palpite, certa) => {
   return c.length > 0 && n >= (c.length > 2 ? c.length - 1 : c.length);
 };
 
+// ---------- quiz: aposta da última pergunta. Quem tem pouco aposta como se tivesse 500, para ninguém ficar de fora.
+export const APOSTAS = ['Nada', 'Um quarto', 'Metade', 'Tudo'];
+export const valorAposta = (tot, i) => Math.round((Math.max(tot || 0, 500) * [0, 0.25, 0.5, 1][i]) / 10) * 10;
+export const sinal = v => (v < 0 ? '−' : '+') + fmt(Math.abs(v));
+
+// ---------- stop
+export const LETRAS_STOP = 'ABCDEFGIJLMNOPRSTV';
+const semAcento = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim();
+/** Compara respostas sem acento, sem maiúsculas e sem o artigo do começo. */
+export const chaveStop = t => semAcento(t).replace(/^(o|a|os|as|um|uma) +(?=.)/, '').replace(/ +/g, '');
+export const valeStop = (t, letra) => chaveStop(t).length > 1 && (chaveStop(t)[0] === letra.toLowerCase() || semAcento(t)[0] === letra.toLowerCase());
+
 // ---------- horário: o app inteiro segue Manaus (UTC-4, sem horário de verão), seja qual for o fuso do aparelho
 const MANAUS = 4 * 3600e3;
 export const proximaVirada = (agora = Date.now()) => {

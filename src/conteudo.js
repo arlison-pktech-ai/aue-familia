@@ -246,3 +246,11 @@ export const BARALHOS = [
   { nome: "Personagens", e: 'personagem', w: ["Papai Noel", "Super-Homem", "Saci-Pererê", "Cinderela", "Chapeuzinho Vermelho", "Pinóquio", "Drácula", "Mulher-Maravilha", "Peter Pan", "Mickey", "Mônica", "Cebolinha", "Lobo Mau", "Branca de Neve", "Zé Carioca", "Tarzan", "Robin Hood", "Frankenstein", "Curupira", "Hulk", "Pequena Sereia", "Chapolin Colorado", "Zorro", "Sherlock Holmes", "Múmia", "Bela Adormecida", "Rapunzel", "Visconde de Sabugosa"] },
   { nome: "Festa de fim de ano", e: 'festa', w: ["Amigo secreto", "Pular sete ondas", "Estourar champanhe", "Peru de Natal", "Montar a árvore", "Soltar fogos", "Contagem regressiva", "Desembrulhar presente", "Tio dormindo no sofá", "Foto da família", "Comer uva-passa", "Rena", "Boneco de neve", "Presente errado", "Lavar a louça da ceia", "Abraço da meia-noite", "Criança esperando o Papai Noel", "Brinde", "Roupa branca", "Rabanada", "Pisca-pisca", "Comer lentilha", "Estrela na ponta da árvore", "Discurso do avô", "Karaokê", "Dieta de janeiro", "Chaminé", "Trenó"] },
 ];
+
+// Stop: categorias que o organizador liga e desliga. As que têm "p" já vêm escolhidas.
+export const CATEGORIAS = [
+  { nome: "Nome de pessoa", e: 'nome', p: 1 }, { nome: "Cidade, estado ou país", e: 'mundo', p: 1 }, { nome: "Animal", e: 'pata', p: 1 },
+  { nome: "Comida ou bebida", e: 'comida', p: 1 }, { nome: "Objeto", e: 'objeto', p: 1 }, { nome: "Meu tio é…", e: 'tio', p: 1 },
+  { nome: "Profissão", e: 'profissao' }, { nome: "Filme ou série", e: 'filme' }, { nome: "Cantor ou banda", e: 'musica' }, { nome: "Marca", e: 'marca' },
+  { nome: "Personagem", e: 'personagem' }, { nome: "Esporte ou brincadeira", e: 'esporte' }, { nome: "Coisa de praia", e: 'praia' }, { nome: "Presente de amigo secreto", e: 'presente' },
+];
