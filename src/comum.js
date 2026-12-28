@@ -14,6 +14,16 @@ export const carrega = (k, d) => { try { return { ...d, ...JSON.parse(localStora
 /** Só mexe na página quando o conteúdo muda, para não repetir animações nem perder toques. */
 export const poe = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };
 
+/** Embaralha um texto com o id secreto do jogador: o estado vai para todos, mas só o celular dele consegue ler. Desfaz com decifra. */
+const fluxo = chave => {
+  let a = 0x811c9dc5;
+  for (const c of chave) a = Math.imul(a ^ c.charCodeAt(), 16777619);
+  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return (t ^ (t >>> 14)) & 0xffff; };
+};
+export const cifra = (t, chave) => { const f = fluxo(chave); return Array.from(t, (_, i) => t.charCodeAt(i) ^ f()); };
+export const decifra = (l, chave) => { const f = fluxo(chave); return String.fromCharCode(...l.map(n => n ^ f())); };
+export const TIMES = [['Amarelo', '🟡'], ['Rosa', '🩷'], ['Verde', '🟢'], ['Laranja', '🟠']];
+
 /** Id público do jogador: o secreto só vai do celular para o telão. */
 export const publico = id => {
   let a = 0x811c9dc5, b = 0x9e3779b9;
@@ -38,7 +48,7 @@ export const cartela = n => {
   const cols = [0, 1, 2, 3, 4].map(c => {
     const p = Array.from({ length: 15 }, (_, i) => c * 15 + i + 1);
     for (let i = 14; i; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
-    return p.slice(0, 5);
+    return p.slice(0, 5).sort((x, y) => x - y);
   });
   return Array.from({ length: 25 }, (_, i) => (i === 12 ? 0 : cols[i % 5][Math.floor(i / 5)]));
 };

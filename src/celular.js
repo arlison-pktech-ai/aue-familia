@@ -2,7 +2,7 @@ import './estilo.css';
 import { celular as abreRede } from './rede.js';
 import {
   $, esc, fmt, novoId, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, sorteia,
-  cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro,
+  cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, decifra, TIMES,
 } from './comum.js';
 
 const URLP = new URLSearchParams(location.search);
@@ -34,6 +34,7 @@ const espera = (t, extra = '') => `<div class="cartao centro"><h2>${esc(t)}</h2>
 
 // ---------- telas de cada jogo. Só "html" recria a página; "depois" atualiza o que muda sem perder o que a pessoa digitou.
 const placar = () => `<ol class="rk">${[...S.pl].sort((a, b) => b.x - a.x).map(p => `<li class="${p.i === EU ? 'eu' : ''}"><span class="av">${p.e}</span><span class="nm">${esc(p.n)}</span><b>${fmt(p.x)}</b></li>`).join('')}</ol>`;
+const pincel = () => `<canvas id="cv" aria-label="Quadro para desenhar"></canvas><div class="cores">${CORES.map((c, i) => `<button data-c="${c[1]}" style="--c:${c[1]}" aria-label="${c[0]}" aria-pressed="${i === 0}">${i === 7 ? '🧽' : ''}</button>`).join('')}</div><div class="linha"><button class="leve" data-u="u">Desfazer</button><button class="leve" data-u="l">Limpar</button></div>`;
 const nova = k => { if (resp.k !== k) resp = { k }; };
 const telas = {
   espera: { html: () => `<div class="cartao"><div class="oi"><span class="av">${eu().e}</span><div><h2>Oi, ${esc(eu().n)}!</h2><p>${eu().x ? `${lugar()}º lugar, com ${fmt(eu().x)} pontos` : 'Você está no jogo. Fique de olho no telão.'}</p></div></div>${placar()}</div>` },
@@ -83,12 +84,12 @@ const telas = {
       }
       if (g.ph === 'w') return `<div class="cartao"><h2>Sua vez! Escolha o que desenhar</h2><p>Só você está vendo. O tempo começa quando você tocar.</p><div class="esc">${g.op.map(w => `<button data-w="${esc(w)}">${esc(w)}</button>`).join('')}</div></div>`;
       if (g.ph === 'f') return espera(g.ms);
-      return `<div class="cartao des"><p class="fio"><b>${esc(resp.w || 'Desenhe!')}</b><b id="tm"></b></p><canvas id="cv" aria-label="Quadro para desenhar"></canvas><div class="cores">${CORES.map((c, i) => `<button data-c="${c[1]}" style="--c:${c[1]}" aria-label="${c[0]}" aria-pressed="${i === 0}">${i === 7 ? '🧽' : ''}</button>`).join('')}</div><div class="linha"><button class="leve" data-u="u">Desfazer</button><button class="leve" data-u="l">Limpar</button></div></div>`;
+      return `<div class="cartao des"><p class="fio"><b>${esc(resp.w || 'Desenhe!')}</b><b id="tm"></b></p>${pincel()}</div>`;
     },
     muda(g, a) { if (g.k !== a?.k) { if (resp.k !== g.k) { resp = { k: g.k }; tr = []; cor = CORES[0][1]; } if (g.a === EU) vibra([80, 50, 80]); } },
     depois(g) {
       const cv = $('cv');
-      if (cv && !cv._ok) prepara(cv, g);
+      if (cv && !cv._ok) prepara(cv);
       const u = g.gs.filter(x => x.i === EU).at(-1);
       if (g.a !== EU && g.ph === 'r') aviso(u ? `“${u.g}” não é. Tente de novo!` : '');
     },
@@ -97,6 +98,27 @@ const telas = {
       if (d.c) { cor = d.c; for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); }
       if (d.u) { if (d.u === 'u') tr.pop(); else tr = []; buf.push({ a: d.u }); pn.pinta(); }
     },
+  },
+
+  mimica: {
+    html(g) {
+      const meu = g.times.findIndex(t => t.g.includes(EU)), T = i => `Time ${TIMES[i]?.[0]}`, d = g.tipo === 'd';
+      const pl = `<div class="faixa">${g.times.map((t, i) => `<div class="t${i} ${i === meu ? 'vez' : ''}"><span>${TIMES[i][0]}</span><b>${t.pt}</b></div>`).join('')}</div>`;
+      if (g.ph === 'cfg') return `<div class="cartao centro"><h2>Você está no ${T(meu)} ${TIMES[meu]?.[1] || ''}</h2><div class="colegas t${meu}">${(g.times[meu]?.g || []).map(i => `<p>${esc(nome(i))}</p>`).join('')}</div><p>O jogo já vai começar.</p></div>`;
+      if (g.ph === 'fim') return espera(g.v.length > 1 ? 'Empate!' : g.v.includes(meu) ? 'Seu time venceu! 🎉' : g.v.length ? `${T(g.v[0])} venceu!` : 'Fim de jogo!', pl);
+      if (g.ph === 'f') return espera(g.w, `<p>${g.ok ? `${T(g.t)} acertou!` : 'Não deu tempo!'}</p>${pl}`);
+      if (g.a !== EU) {
+        const p = esc(nome(g.a)), faz = d ? 'desenhar' : 'fazer mímica';
+        if (g.t === meu) return espera(g.ph === 'v' ? `${nome(g.a)} vai ${faz} para o seu time` : 'Adivinhe em voz alta!', `${g.ph === 'v' ? '<p>Prepare-se para adivinhar!</p>' : `<p>${p} está na vez. ${esc(g.tema)}</p><b id="tm" class="gigante"></b>`}${pl}`);
+        return espera(`Vez do ${T(g.t)}`, `<p>${p} vai ${faz}. Agora só o time dessa pessoa pode adivinhar.</p>${g.ph === 'r' ? '<b id="tm" class="gigante"></b>' : ''}${pl}`);
+      }
+      if (g.ph === 'v') return espera('É a sua vez!', `<p class="faz">${d ? '✏️ Desenho' : '🎭 Mímica'}</p><p>Vá para a frente. A palavra aparece aqui, só para você, quando o organizador der o OK.</p>`);
+      const w = g.sg ? decifra(g.sg, P.id + g.k + (g.trocou ? 1 : 0)) : '…';
+      return `<div class="cartao ${d ? 'des' : 'centro'}"><p class="fio"><span>${esc(g.tema)}</span><b id="tm"></b></p><h2 class="segredo">${esc(w)}</h2>${d ? pincel() : '<p>Só gestos: não vale falar nem fazer som.</p>'}<button data-mim="ok" class="grita">Acertaram!</button>${g.trocou ? '' : '<button class="leve" data-mim="troca">Trocar palavra (só uma vez)</button>'}</div>`;
+    },
+    muda(g, a) { telas.desenho.muda(g, a); if (g.ph === 'r' && a?.ph === 'v' && g.a === EU) vibra([60, 40, 120]); },
+    depois(g) { const cv = $('cv'); if (cv && !cv._ok) prepara(cv); },
+    clica(g, d, b) { if (d.mim) { vibra(20); b.disabled = true; rede.envia({ t: 'mim', id: P.id, k: g.k, a: d.mim }); } else telas.desenho.clica(g, d, b); },
   },
 
   loteria: {
@@ -148,7 +170,7 @@ const telas = {
 
 // ---------- quadro de desenho
 let tr = [], cor = CORES[0][1], buf = [], pn;
-function prepara(cv, g) {
+function prepara(cv) {
   cv._ok = 1; pn = quadro(cv, () => tr);
   let t = null;
   const em = e => { const b = cv.getBoundingClientRect(); return [+((e.clientX - b.left) / b.width).toFixed(3), +((e.clientY - b.top) / b.height).toFixed(3)]; };

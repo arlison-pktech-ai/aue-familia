@@ -1,11 +1,11 @@
 import './estilo.css';
 import qrcode from 'qrcode-generator';
 import { telao as abreRede, sufixoLocal } from './rede.js';
-import { TEMAS, MOSCA, DESENHOS, QUEM } from './conteudo.js';
+import { TEMAS, MOSCA, DESENHOS, QUEM, BARALHOS } from './conteudo.js';
 import { som, fala, festa, paraFesta, somLigado, vozLigada } from './festa.js';
 import {
   $, esc, fmt, sorteia, embaralha, novoId, lista, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta,
-  BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou,
+  BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou, cifra, TIMES,
 } from './comum.js';
 
 // O telão é quem manda: guarda jogadores e pontos, aplica as regras e publica o estado para os celulares.
@@ -73,13 +73,13 @@ function recebe(m) {
     while (H.pl.some(x => x.p !== pid && x.n.toLowerCase() === n.toLowerCase())) n = `${base} ${k++}`;
     const e = AVATARES.includes(m.e) ? m.e : '😎';
     if (p) Object.assign(p, { n, e });
-    else { H.pl.push({ p: pid, n, e, sd: ++H.sd, x: 0 }); som.entra(); avisa(`${n} entrou no jogo!`); }
+    else { H.pl.push({ p: pid, s: id, n, e, sd: ++H.sd, x: 0 }); if (H.G?.m === 'mimica') jogos.mimica.acerta(H.G); som.entra(); avisa(`${n} entrou no jogo!`); }
     vistoEm.set(pid, Date.now());
     return muda();
   }
   if (!p) return publica();
   const estava = vivo(p);
-  vistoEm.set(pid, Date.now());
+  vistoEm.set(pid, Date.now()); p.s = id;
   if (m.t === 'oi') { publica(); if (!estava) desenha(); return; }
   if (m.t === 're') return REACOES.includes(m.e) && voa(m.e, p.n);
   if (m.t === 'cmd') return pid === H.ctl && acoes().some(a => a.id === m.c && !a.tv) && executa(m.c);
@@ -258,7 +258,7 @@ const jogos = {
     info: G => (G.ph === 'r' ? 'Mandem os palpites pelo celular' : ''),
     html: G => `<div class="desenho" data-k="${G.k}"><canvas id="cv" aria-label="Desenho"></canvas><div class="lado"><b id="tm" class="gigante"></b><p id="dms" class="grito" aria-live="polite"></p><div id="dgs"></div></div></div>`,
     depois(G) {
-      if (tela?.cv !== $('cv')) { const cv = $('cv'); tela = { cv, ...quadro(cv, () => tracos) }; new ResizeObserver(() => tela?.cv === cv && tela.pinta()).observe(cv); }
+      ligaTela();
       $('dms').textContent = G.ph === 'w' ? `${nome(G.a)} está escolhendo o que desenhar no celular…` : G.ph === 'r' ? 'O que é isto?' : G.ms;
       $('tm').hidden = G.ph !== 'r';
       poe($('dgs'), G.gs.slice(-7).reverse().map(x => `<p>${esc(nome(x.i))}: <b>${esc(x.g)}</b></p>`).join(''));
@@ -376,6 +376,115 @@ const jogos = {
     bot(G, p) { if (G.ph === 'q' && G.an[p.p] == null && Math.random() < 0.05) this.msg(G, p, { t: 'num', k: G.k, n: Math.round(G.v * (0.6 + Math.random() * 0.8)) }); },
   },
 
+  // Imagem e ação: uma equipe por vez; a palavra vai cifrada e só aparece no celular de quem está na vez
+  mimica: {
+    novo() {
+      H.mim ??= { temas: BARALHOS.map((_, i) => i), des: false, times: 2, rod: 3, seg: 60 };
+      H.mim.times = Math.min(H.mim.times, this.maxTimes());
+      const G = { m: 'mimica', k: novoId().slice(0, 8), ph: 'cfg', times: [], end: 0 };
+      this.divide(G);
+      return G;
+    },
+    maxTimes: () => Math.max(2, Math.min(4, Math.floor(H.pl.length / 2))),
+    divide(G) {
+      G.times = Array.from({ length: H.mim.times }, () => ({ g: [], pt: 0, ix: 0 }));
+      embaralha(H.pl).forEach((p, i) => G.times[i % G.times.length].g.push(p.p));
+    },
+    /** Tira quem saiu e põe quem chegou no menor time. */
+    acerta(G) {
+      for (const t of G.times) t.g = t.g.filter(acha);
+      for (const p of H.pl) if (!G.times.some(t => t.g.includes(p.p))) [...G.times].sort((a, b) => a.g.length - b.g.length)[0].g.push(p.p);
+    },
+    vez(G) {
+      this.acerta(G);
+      const T = G.times[G.t];
+      // pula quem está com o celular desconectado, se houver outra pessoa no time
+      for (let i = 0; i < T.g.length; i++) { G.a = T.g[T.ix++ % T.g.length]; if (vivo(acha(G.a))) break; }
+      Object.assign(G, { k: novoId().slice(0, 8), ph: 'v', end: 0, w: '', trocou: false, ok: false, tipo: H.mim.des && Math.random() < 0.5 ? 'd' : 'm' });
+      tracos = [];
+    },
+    palavra(G) {
+      const b = BARALHOS[sorteia(H.mim.temas)];
+      G.tema = `${b.e} ${b.nome}`; G.w = b.w[inedito('mim' + b.nome, b.w.length)[0]];
+    },
+    titulo: G => `🎭 Imagem e ação${G.ph === 'cfg' ? '' : ` · rodada ${Math.min(G.r, H.mim.rod)} de ${H.mim.rod}`}`,
+    info: () => '',
+    acts(G) {
+      const C = H.mim, enc = { id: 'encerra', l: 'Encerrar jogo' };
+      if (G.ph === 'cfg') return [
+        ...BARALHOS.map((b, i) => ({ id: 'tm:' + i, l: `${C.temas.includes(i) ? '✓ ' : ''}${b.e} ${b.nome}`, p: C.temas.includes(i), palco: 1 })),
+        { id: 'des', l: C.des ? '✓ Com desenho' : 'Sem desenho, só mímica', p: C.des, palco: 1 }, { id: 'times', l: `${C.times} times`, palco: 1 },
+        { id: 'rod', l: `${C.rod} ${C.rod === 1 ? 'rodada' : 'rodadas'}`, palco: 1 }, { id: 'seg', l: `${C.seg} segundos`, palco: 1 },
+        { id: 'sorteia', l: 'Sortear times de novo' }, { id: 'comeca', l: 'Começar', p: 1 }, volta];
+      if (G.ph === 'v') return [{ id: 'ok', l: 'OK, mostrar a palavra', p: 1 }, { id: 'outra', l: 'Trocar pessoa' }, enc];
+      if (G.ph === 'r') return [{ id: 'acertou', l: 'Acertaram!', p: 1 }, { id: 'para', l: 'Parar o tempo' }];
+      if (G.ph === 'f') return [{ id: 'segue', l: G.ultima ? 'Ver resultado' : 'Próxima equipe', p: 1 }, enc];
+      return [{ id: 'novo', l: 'Jogar de novo', p: 1 }, volta];
+    },
+    faz(G, a) {
+      const C = H.mim, gira = (l, v) => l[(l.indexOf(v) + 1) % l.length];
+      if (a.startsWith('tm:')) {
+        const i = +a.slice(3), l = C.temas.includes(i) ? C.temas.filter(x => x !== i) : [...C.temas, i];
+        if (l.length) C.temas = l; else avisa('Deixe pelo menos um tema.');
+      }
+      if (a === 'des') C.des = !C.des;
+      if (a === 'times') { C.times = C.times >= this.maxTimes() ? 2 : C.times + 1; this.divide(G); if (this.maxTimes() === 2) avisa('Para três times, são precisas pelo menos seis pessoas.'); }
+      if (a === 'rod') C.rod = gira([1, 2, 3, 5], C.rod);
+      if (a === 'seg') C.seg = gira([45, 60, 90], C.seg);
+      if (a === 'sorteia') this.divide(G);
+      if (a === 'comeca') { G.t = 0; G.r = 1; this.vez(G); som.larga(); }
+      if (a === 'ok') { this.palavra(G); G.ph = 'r'; G.end = Date.now() + C.seg * 1000; som.larga(); }
+      if (a === 'outra') this.vez(G);
+      if (a === 'acertou') this.fim(G, true);
+      if (a === 'para') this.fim(G, false);
+      if (a === 'segue') { if (G.ultima) this.placar(G); else { if (++G.t >= G.times.length) { G.t = 0; G.r++; } this.vez(G); } }
+      if (a === 'encerra') this.placar(G);
+      if (a === 'novo') { H.G = this.novo(); }
+    },
+    fim(G, ok) {
+      if (G.ph !== 'r') return;
+      const T = G.times[G.t];
+      Object.assign(G, { ph: 'f', end: 0, ok, ultima: G.r >= H.mim.rod && G.t === G.times.length - 1 });
+      if (ok) { T.pt++; pontos('Imagem e ação', Object.fromEntries(T.g.map(i => [i, 500]))); som.vitoria(); festa($('fx')); } else som.tambor();
+    },
+    placar(G) {
+      G.ph = 'fim'; G.end = 0;
+      const m = Math.max(...G.times.map(t => t.pt));
+      G.v = m ? G.times.flatMap((t, i) => (t.pt === m ? [i] : [])) : [];
+      if (m) { som.vitoria(); festa($('fx')); }
+    },
+    tick(G) { if (G.ph === 'r' && resta(G) <= 0) { this.fim(G, false); muda(); } },
+    msg(G, p, m) {
+      if (p.p !== G.a || m.k !== G.k || G.ph !== 'r') return;
+      if (m.t === 'dr' && G.tipo === 'd' && Array.isArray(m.b)) return jogos.desenho.risca(m.b);
+      if (m.t !== 'mim') return;
+      if (m.a === 'ok') this.fim(G, true);
+      if (m.a === 'troca' && !G.trocou) { G.trocou = true; this.palavra(G); }
+      muda();
+    },
+    faixa: G => `<div class="faixa">${G.times.map((t, i) => `<div class="t${i} ${i === G.t && G.ph !== 'fim' ? 'vez' : ''}"><span>${TIMES[i][0]}</span><b>${t.pt}</b></div>`).join('')}</div>`,
+    html(G) {
+      const bot = a => `<button class="${a.p ? '' : 'leve'}" data-a="${a.id}" aria-pressed="${!!a.p}">${esc(a.l)}</button>`;
+      if (G.ph === 'cfg') {
+        const l = this.acts(G).filter(a => a.palco), tm = l.filter(a => a.id.startsWith('tm:')), re = l.filter(a => !a.id.startsWith('tm:'));
+        return `<div class="mcfg"><section><h2>Temas</h2><div class="chips">${tm.map(bot).join('')}</div><h2>Regras</h2><div class="chips">${re.map(bot).join('')}</div></section>
+          <section><h2>Times sorteados</h2><div class="times">${G.times.map((t, i) => `<div class="t${i}"><h3>Time ${TIMES[i][0]}</h3>${t.g.map(acha).filter(Boolean).map(p => `<p>${pessoa(p)}</p>`).join('')}</div>`).join('')}</div></section></div>`;
+      }
+      if (G.ph === 'fim') return `<div class="meio"><h2>${G.v.length === 1 ? `Time ${TIMES[G.v[0]][0]} venceu!` : G.v.length ? `Empate: ${lista(G.v.map(i => TIMES[i][0]))}!` : 'Fim de jogo!'}</h2>${this.faixa(G)}</div>`;
+      const p = acha(G.a) || { e: '', n: '' }, T = `Time ${TIMES[G.t][0]}`, d = G.tipo === 'd';
+      if (G.ph === 'v') return `<div class="mvez">${this.faixa(G)}<div class="cara t${G.t}"><p>${T} · ${d ? '✏️ Desenho' : '🎭 Mímica'}</p><span class="av">${p.e}</span><h2>${esc(p.n)}</h2><p>É a sua vez! A palavra vai aparecer no seu celular depois do OK do organizador.</p></div></div>`;
+      if (G.ph === 'f') return `<div class="mvez">${this.faixa(G)}<div class="meio"><p>${G.ok ? `${T} acertou!` : 'Não deu tempo!'}</p><h2 class="era">${esc(G.w)}</h2><p>${esc(G.tema)}${G.ok ? ' · +1 para o time e +500 para cada um' : ''}</p></div></div>`;
+      return `<div class="mvez">${this.faixa(G)}${d ? `<div class="desenho" data-k="${G.k}"><canvas id="cv" aria-label="Desenho"></canvas><div class="lado"><b id="tm" class="gigante"></b><p class="grito">${T}, o que ${esc(p.n)} está desenhando?</p><p>${esc(G.tema)}</p></div></div>`
+        : `<div class="meio"><p>${esc(G.tema)}</p><b id="tm" class="gigante"></b><h2>${T}, adivinhem a mímica de ${esc(p.n)}!</h2></div>`}</div>`;
+    },
+    depois() { ligaTela(); },
+    pub(G) {
+      const s = acha(G.a)?.s, r = G.ph === 'r';
+      return { k: G.k, ph: G.ph, a: G.ph === 'cfg' ? '' : G.a, tipo: G.tipo, t: G.t, times: G.times.map(t => ({ g: t.g, pt: t.pt })), tema: r || G.ph === 'f' ? G.tema : '', ok: G.ok, v: G.v, trocou: G.trocou, w: G.ph === 'f' ? G.w : '', sg: r && s ? cifra(G.w, s + G.k + (G.trocou ? 1 : 0)) : null, gs: [] };
+    },
+    bot(G, p) { if (G.ph === 'r' && p.p === G.a) { if (G.tipo === 'd') for (let i = 0; i < 2; i++) { robo %= ARVORE.length; if (!tracos.length) robo = 0; jogos.desenho.risca([ARVORE[robo++]]); } if (Math.random() < 0.03) this.msg(G, p, { t: 'mim', a: 'ok', k: G.k }); } },
+  },
+
   podio: {
     novo: () => ({ m: 'podio', t0: Date.now(), feito: 0 }),
     titulo: () => `🏆 Pódio da família ${H.fam}`,
@@ -407,13 +516,19 @@ const jogos = {
 };
 
 let tracos = [], tela = null, robo = 0;
+function ligaTela() {
+  const cv = $('cv');
+  if (!cv || tela?.cv === cv) return;
+  tela = { cv, ...quadro(cv, () => tracos) };
+  new ResizeObserver(() => tela?.cv === cv && cv.isConnected && tela.pinta()).observe(cv);
+}
 const ARVORE = [['#16833b', [[0.5, 0.1], [0.3, 0.38], [0.7, 0.38], [0.5, 0.1]]], ['#16833b', [[0.5, 0.3], [0.22, 0.6], [0.78, 0.6], [0.5, 0.3]]], ['#16833b', [[0.5, 0.5], [0.14, 0.84], [0.86, 0.84], [0.5, 0.5]]], ['#7a4a21', [[0.45, 0.84], [0.45, 0.96], [0.55, 0.96], [0.55, 0.84]]], ['#f5b400', [[0.44, 0.08], [0.56, 0.08], [0.47, 0.15], [0.5, 0.02], [0.53, 0.15], [0.44, 0.08]]], ['#d3202f', [[0.4, 0.52], [0.42, 0.53]]], ['#1c62c4', [[0.6, 0.7], [0.62, 0.71]]]]
   .flatMap(([c, p]) => p.flatMap((a, n) => Array.from({ length: 6 }, (_, s) => { const z = p[n + 1] || a, q = [a[0] + ((z[0] - a[0]) * s) / 6, a[1] + ((z[1] - a[1]) * s) / 6]; return !n && !s ? { a: 'n', c, w: 0.018, p: [q] } : { a: 'p', p: [q] }; })));
 
 // ---------- menu e ações: a mesma lista vira botão no telão e no celular que tem o controle
 const MENU = [
   ['temas', '🧠', 'Quiz', '5 perguntas, vale rapidez', 1], ['bingo', '🎱', 'Bingo', 'Cartela no celular', 1], ['desenho', '✏️', 'Desenho', 'Um desenha, todos adivinham', 2],
-  ['mosca', '🎯', 'Na mosca', 'O chute mais perto ganha', 1], ['quem', '👀', 'Quem é?', 'Vote em alguém da família', 2], ['loteria', '🍀', 'Loteria', '6 números, um vencedor', 1],
+  ['mimica', '🎭', 'Imagem e ação', 'Mímica em times', 4], ['mosca', '🎯', 'Na mosca', 'O chute mais perto ganha', 1], ['quem', '👀', 'Quem é?', 'Vote em alguém da família', 2], ['loteria', '🍀', 'Loteria', '6 números, um vencedor', 1],
   ['podio', '🏆', 'Pódio', 'Os três primeiros', 1], ['virada', '🎆', 'Virada', 'Contagem até meia-noite', 0],
 ];
 const temas = () => {
@@ -441,7 +556,7 @@ function executa(a) {
   if (!H.G) {
     const x = MENU.find(m => m[0] === a);
     if (!x) return;
-    if (H.pl.length < x[4]) return avisa(x[4] === 2 ? 'Este jogo precisa de pelo menos duas pessoas.' : 'Espere alguém entrar pelo QR code.');
+    if (H.pl.length < x[4]) return avisa(x[4] > 1 ? `Este jogo precisa de pelo menos ${x[4] === 2 ? 'duas' : 'quatro'} pessoas.` : 'Espere alguém entrar pelo QR code.');
     if (a === 'podio' && !ordem()[0]?.x) return avisa('O pódio aparece quando alguém tiver pontos.');
     H.G = jogos[a].novo(); return muda();
   }
@@ -473,7 +588,7 @@ function desenha() {
   document.body.classList.toggle('jogando', !!G);
   poe($('palco'), j ? j.html(G) : inicio());
   j?.depois?.(G);
-  poe($('acoes'), G ? acoes().map(a => `<button class="${a.p ? '' : 'leve'}" data-a="${esc(a.id)}">${esc(a.l)}</button>`).join('') : '');
+  poe($('acoes'), G ? acoes().filter(a => !a.palco).map(a => `<button class="${a.p ? '' : 'leve'}" data-a="${esc(a.id)}">${esc(a.l)}</button>`).join('') : '');
   relogios();
 }
 let seg = -1;
@@ -519,7 +634,7 @@ function dlgPessoas() {
     if (a === 'tira') return certeza(b, () => { H.pl = H.pl.filter(p => p.p !== pid); if (H.ctl === pid) H.ctl = ''; saiu(); });
     saiu();
   });
-  const saiu = () => { if (H.G?.m === 'desenho' && !acha(H.G.a)) { if (H.pl.length > 1) H.G = jogos.desenho.novo(); else H.G = null; } muda(); dlgPessoas(); };
+  const saiu = () => { if (H.G?.m === 'desenho' && !acha(H.G.a)) { if (H.pl.length > 1) H.G = jogos.desenho.novo(); else H.G = null; } if (H.G?.m === 'mimica') { const g = H.G; jogos.mimica.acerta(g); if (H.pl.length < 4) H.G = null; else if (g.ph !== 'cfg' && g.ph !== 'fim' && !acha(g.a)) jogos.mimica.vez(g); } muda(); dlgPessoas(); };
 }
 
 function dlgBrinde() {
