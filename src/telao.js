@@ -3,7 +3,7 @@ import './telao.css';
 import qrcode from 'qrcode-generator';
 import { telao as abreRede, sufixoLocal } from './rede.js';
 import { TEMAS, MOSCA, DESENHOS, QUEM, BARALHOS, CATEGORIAS } from './conteudo.js';
-import { som, fala, festa, estoura, paraFesta, musica, somLigado, vozLigada, musicaVale } from './festa.js';
+import { som, fala, festa, estoura, paraFesta, musica, trilha, somLigado, vozLigada, musicaVale } from './festa.js';
 import { calmo, pintaPalco, agita, enfeita, bate, conta } from './cena.js';
 import {
   $, esc, fmt, sorteia, embaralha, novoId, lista, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, emCasas,
@@ -14,7 +14,7 @@ import {
 const novaSala = () => Array.from({ length: 4 }, () => sorteia([...'ABCDEFGHJKLMNPRSTUVXZ'])).join('');
 const H = carrega('aue-telao', {
   sala: novaSala(), festa: '', pl: [], sd: 0, ctl: '', log: [], usadas: {}, minhas: [], bk: 0, dn: -1, G: null,
-  menu: '', qtd: 8, prova: {}, brinde: '', som: true, voz: true, mus: true, ritmo: 8,
+  menu: '', qtd: 8, prova: {}, brinde: '', som: true, voz: true, mus: true, vol: 0.3, ritmo: 8,
 });
 // antes havia um campo só para a família: vira o nome único
 if (H.fam) { H.festa ||= /^fam[ií]lia\b/i.test(H.fam) ? H.fam : `Família ${H.fam}`; }
@@ -905,6 +905,9 @@ function desenha() {
 let seg = -1;
 /** Momentos em que o suspense toca ao fundo. */
 const tenso = G => (G.ph === 'q' && ['quiz', 'quem', 'mosca'].includes(G.m)) || (G.m === 'stop' && G.ph === 'w');
+/** A trilha toca o tempo todo e só se cala no suspense, no rufo, nos dez segundos finais da virada e nos jogos que têm batida própria. */
+const calada = G => tenso(G) || (G.m === 'quiz' && G.ph === 's') || (['cabo', 'bomba'].includes(G.m) && G.ph === 'j') || (G.m === 'virada' && !G.foi && G.end - Date.now() <= 10500);
+const fundo = G => (G && G.pa == null && calada(G) ? 0 : H.vol);
 function relogios() {
   const G = H.G;
   if (!G || G.pa != null) { document.body.classList.remove('urge'); return musica(0); }
@@ -924,6 +927,7 @@ function relogios() {
 let voltas = 0;
 setInterval(() => {
   const G = H.G;
+  trilha(fundo(G));
   if (G) {
     jogos[G.m].tick?.(G); relogios();
     if (++voltas % 3 === 0) for (const p of H.pl) if (p.bot && H.G === G && G.pa == null) jogos[G.m].bot?.(G, p);
@@ -970,6 +974,7 @@ function dlgAjustes() {
   abre(`<h2>Ajustes</h2>
     <label>Nome<input id="festa" maxlength="30" value="${esc(H.festa)}" placeholder="Ex.: Família Souza" autocomplete="off"></label><p>Aparece no telão e no celular de todo mundo. Vazio, fica “${NOME}”.</p>
     <div class="linha"><button class="${H.som ? '' : 'leve'}" data-x="som">Som ${H.som ? 'ligado' : 'desligado'}</button><button class="${H.mus ? '' : 'leve'}" data-x="mus">Música ${H.mus ? 'ligada' : 'desligada'}</button><button class="${H.voz ? '' : 'leve'}" data-x="voz">Voz ${H.voz ? 'ligada' : 'desligada'}</button>
+    <label class="lado">Volume da música<select id="vol">${[[0.15, 'Baixo'], [0.3, 'Médio'], [0.6, 'Alto']].map(([v, t]) => `<option value="${v}" ${v === H.vol ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="lado">Pedra do bingo a cada<select id="rit">${[5, 8, 12].map(n => `<option value="${n}" ${n === H.ritmo ? 'selected' : ''}>${n} segundos</option>`).join('')}</select></label></div>
     <h3>Perguntas da família</h3><p>Viram um tema próprio no quiz. Ficam guardadas só neste computador.</p>
     <form id="fq"><select name="tipo" aria-label="Tipo de pergunta"><option value="m">Quatro opções</option><option value="v" ${tipoNovo === 'v' ? 'selected' : ''}>Verdadeiro ou falso</option></select><input name="t" maxlength="140" required placeholder="${tipoNovo === 'v' ? 'Ex.: O vô já foi goleiro.' : 'Ex.: Em que cidade a vó nasceu?'}" aria-label="Pergunta">${tipoNovo === 'v' ? '<select name="vf" aria-label="Resposta"><option value="1">É verdadeiro</option><option value="0">É falso</option></select>' : `<input name="a" maxlength="50" required placeholder="Resposta certa" aria-label="Resposta certa"><input name="b" maxlength="50" required placeholder="Resposta errada" aria-label="Resposta errada 1"><input name="c" maxlength="50" required placeholder="Outra errada" aria-label="Resposta errada 2"><input name="d" maxlength="50" required placeholder="Mais uma errada" aria-label="Resposta errada 3">`}<button>Adicionar pergunta</button><p id="eq" role="alert"></p></form>
@@ -986,6 +991,7 @@ function dlgAjustes() {
     muda(); dlgAjustes();
   });
   $('festa').onchange = e => { e.target.value = H.festa = e.target.value.trim(); muda(); };
+  $('vol').onchange = e => { H.vol = +e.target.value; muda(); };
   $('rit').onchange = e => { H.ritmo = +e.target.value; muda(); };
   $('fq').elements.tipo.onchange = e => { tipoNovo = e.target.value; dlgAjustes(); $('fq').elements.t.focus(); };
   $('fq').onsubmit = e => {
