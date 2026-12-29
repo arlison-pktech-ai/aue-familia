@@ -2,11 +2,11 @@
 import { calmo } from './cena.js';
 const CONFETE = ['#ffd21f', '#ff3d8f', '#22c8ff', '#5be04a', '#ff8a1f', '#b06bff', '#ffffff'];
 let ac, saida, chiado, ligado = true, voz = true, musicaLigada = true;
-export const somLigado = v => { ligado = v; if (!v) { globalThis.speechSynthesis?.cancel(); musica(0); } };
+export const somLigado = v => { ligado = v; if (!v) { globalThis.speechSynthesis?.cancel(); musica(0); trilha(0); } };
 export const vozLigada = v => { voz = v; if (!v) globalThis.speechSynthesis?.cancel(); };
-export const musicaVale = v => { musicaLigada = v; if (!v) musica(0); };
+export const musicaVale = v => { musicaLigada = v; if (!v) { musica(0); trilha(0); } };
 
-// ---------- som: tudo é sintetizado na hora, sem arquivos
+// ---------- som: os efeitos são sintetizados na hora, sem arquivos
 const pronto = () => {
   if (!ligado) return false;
   try {
@@ -81,6 +81,34 @@ export const musica = v => {
       passo++; proximo += nivel === 2 ? 0.115 : 0.165;
     }
   }, 60);
+};
+
+// ---------- trilha de fundo: o único arquivo de áudio, feito por scripts/trilha.py. Só o telão baixa, uma vez.
+const TRILHA = { url: '/musica/trilha.mp3', ini: 0.5, volta: 48 * 4 * 60 / 124 };
+let fundo, fundoVol = 0, fundoEspera = 0, buscando = false;
+const buscaTrilha = async () => {
+  buscando = true;
+  try {
+    const r = await fetch(TRILHA.url);
+    if (!r.ok) throw new Error(r.status);
+    const f = ac.createBufferSource(), g = ac.createGain();
+    f.buffer = await ac.decodeAudioData(await r.arrayBuffer());
+    f.loop = true; f.loopStart = TRILHA.ini; f.loopEnd = TRILHA.ini + TRILHA.volta;
+    g.gain.value = 0; f.connect(g).connect(ac.destination); f.start(0, TRILHA.ini);
+    fundo = g; fundoVol = 0;
+  } catch { fundoEspera = Date.now() + 30000; } // sem rede: tenta de novo mais tarde
+  buscando = false;
+};
+/** Volume da trilha, de 0 a 1. Pode ser chamada o tempo todo: sobe devagar, sai depressa e abaixa enquanto a voz fala. */
+export const trilha = v => {
+  if (!ligado || !musicaLigada) v = 0;
+  if (!fundo) { if (v && !buscando && Date.now() > fundoEspera && navigator.userActivation?.hasBeenActive !== false && pronto()) buscaTrilha(); return; }
+  if (v && globalThis.speechSynthesis?.speaking) v *= 0.35;
+  if (v === fundoVol) return;
+  if (v) pronto();
+  fundo.gain.cancelScheduledValues(ac.currentTime);
+  fundo.gain.setTargetAtTime(v, ac.currentTime, v > fundoVol ? 0.5 : 0.12);
+  fundoVol = v;
 };
 
 export const fala = t => {
