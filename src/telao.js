@@ -507,7 +507,10 @@ const jogos = {
   // Imagem e ação: uma equipe por vez; a palavra vai cifrada e só aparece no celular de quem está na vez
   mimica: {
     novo() {
-      H.mim ??= { temas: BARALHOS.map((_, i) => i), des: false, times: 2, rod: 3, seg: 60 };
+      H.mim ??= { temas: BARALHOS.map((_, i) => i), n: BARALHOS.length, des: false, times: 2, rod: 3, seg: 60 };
+      // baralhos que chegaram depois da última visita entram já escolhidos
+      for (let i = H.mim.n ?? 10; i < BARALHOS.length; i++) H.mim.temas.push(i);
+      H.mim.n = BARALHOS.length;
       H.mim.times = Math.min(H.mim.times, this.maxTimes());
       const G = { m: 'mimica', k: novoId().slice(0, 8), ph: 'cfg', times: [], end: 0 };
       this.divide(G);
