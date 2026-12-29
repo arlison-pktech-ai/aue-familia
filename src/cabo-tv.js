@@ -13,10 +13,12 @@ export function caboTelao(cv, { cena, times, calmo, textos }) {
   const gente = times.flatMap((t, l) => t.map((p, i) => ({ ...p, l, i, x: BEIRA + (filas[l] > 1 ? i * vao * 0.5 : i * vao) + 0.3, tras: filas[l] > 1 && i % 2 })));
   const longo = Math.max(...gente.map(p => p.x), 2.4);
   let nomes = new Map();
+  // com três ou quatro numa fila só, os nomes se alternam em duas alturas e cabem com letra grande
+  const degrau = Math.max(...filas) < 2 && Math.max(...times.map(q => q.length)) > 2;
   const mede = () => {
     const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
     d = Math.min(2, devicePixelRatio || 1, Math.sqrt(2.3e6 / (w * h))) * zelo; W = Math.round(w * d); H = Math.round(h * d); cv.width = W; cv.height = H;
-    k = Math.min(H * 0.285, W / 2 / (longo + 1.05 + BEIRA * (1 - CAMERA))); chao = H * 0.8; nomes = new Map();
+    k = Math.min(H * 0.285, W / 2 / (longo + 1.05 + BEIRA * (1 - CAMERA))); chao = Math.min(H * 0.8, H * 0.885 - k * 0.27 - Math.min(H * 0.05, k * 0.3) * (degrau ? 1.65 : 0.52)); nomes = new Map();
     const L = Math.max(W * 1.05, H * 2.2);
     fundo = ceu(cena, W, H * 0.56); f = { n: nuvens(cena, L, H * 0.3), l: longe(cena, L, H * 0.2), p: perto(cena, L, H * 0.25), t: [0, 1].map(q => torcida(H * 1.7, H * 0.2, q)), c: placas(H * 2.6, H * 0.085, textos) };
   };
@@ -81,8 +83,8 @@ export function caboTelao(cv, { cena, times, calmo, textos }) {
       // nomes: até seis por time cabem sem virar uma parede de letras
       const tam = Math.min(H * 0.05, k * 0.3), max = Math.max(...times.map(t => t.length));
       if (max < 7 && !anima2) for (const [p, [a, b]] of onde) {
-        if (!nomes.has(p)) nomes.set(p, encurta(x, p.n, tam, vao * k * (p.tras || filas[p.l] > 1 ? 0.98 : 0.94)));
-        const s = p.l ? 1 : -1, [n, z] = nomes.get(p); if (p.tras) letreiro2(x, n, a + s * k * 0.55, b - k * 2.05, z); else letreiro2(x, n, a + s * k * 0.08, b + k * 0.27, z);
+        if (!nomes.has(p)) nomes.set(p, encurta(x, p.n, tam, vao * k * (degrau ? 1.8 : filas[p.l] > 1 ? 0.98 : 0.94)));
+        const s = p.l ? 1 : -1, [n, z] = nomes.get(p); if (p.tras) letreiro2(x, n, a + s * k * 0.55, b - k * 2.05, z); else letreiro2(x, n, a + s * k * 0.08, b + k * 0.27 + (degrau && p.i % 2 ? tam * 1.12 : 0), z);
       }
       x.restore();
     },
