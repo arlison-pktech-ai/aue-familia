@@ -7,7 +7,8 @@ O show de jogos da família: o jogo aparece na TV e cada pessoa responde no pró
 
 O nome (da família ou da festa) é escolhido em Ajustes, no telão; vazio, aparece "Brinde".
 
-Jogos: quiz, bingo, desenho, imagem e ação (mímica em times), stop, na mosca, quem é?, loteria, pódio e contagem da virada.
+Jogos: quiz, corrida dos bichos, torta na cara, bomba-relógio, cabo de guerra, impostor, imagem e ação (mímica em times), bingo,
+desenho, stop, na mosca, quem é?, loteria, pódio e contagem da virada.
 
 ## Como funciona
 
@@ -20,6 +21,16 @@ Supabase e clique em "Restore project".
 
 A contagem da virada segue o horário de Manaus (`proximaVirada` em `src/comum.js`).
 
+### Cuidado com o tráfego
+
+A conexão gratuita do Supabase aceita 100 mensagens por segundo e, acima disso, derruba todo mundo por um momento. Cada publicação do
+telão conta uma vez por celular ligado, e cada resposta de celular conta duas. Por isso:
+
+- O telão publica na hora só quando muda a fase, a vez ou a bola; o resto espera e vai junto (`publica`, em `src/telao.js`).
+- Nos jogos de tocar rápido, os toques são contados no próprio celular, que manda só a soma, em intervalos que crescem com o número de
+  pessoas (`cadencia`, em `src/comum.js`). A TV completa o movimento entre dois avisos.
+- Medido com 18 celulares simulados: cerca de 8 por segundo parado e 36 na corrida e no cabo de guerra.
+
 ## Desenvolvimento
 
 ```
@@ -29,12 +40,14 @@ npm run dev
 
 Para testar sem internet, em abas do mesmo navegador: `/telao?local` e `/?s=CÓDIGO&local&eu=1`, `&eu=2`…
 
-As perguntas ficam em `src/conteudo.js`. O endereço e a chave publicável do Supabase ficam em `src/config.js` e podem ser
+As perguntas ficam em `src/conteudo.js`. Pergunta nova entra sempre no fim da lista do tema, porque o telão guarda pela posição quais já saíram.
+O endereço e a chave publicável do Supabase ficam em `src/config.js` e podem ser
 trocados por `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`.
 
 O visual é o de um programa de quiz ao vivo, e cada jogo tem a sua cor de palco:
 
 - `src/estilo.css`: base comum, com as cores (`[data-cor=…]`), botões, carinhas e animações. `src/telao.css` e `src/celular.css` têm o que é de cada tela.
+- `src/telao-novos.js` e `src/celular-novos.js` (com os `.css` de mesmo nome): corrida, torta, bomba, cabo de guerra e impostor. Os pedidos da bomba ficam em `PEDIDOS`, em `src/conteudo.js`.
 - `src/cena.js`: o palco atrás de tudo (raios de luz, holofotes, ícones flutuando).
 - `src/festa.js`: sons, música de suspense, voz e confete, gerados na hora, e a trilha de fundo. Som, música, volume e voz se ajustam em Ajustes.
 - `public/musica/trilha.mp3`: trilha de fundo original, composta por `scripts/trilha.py` com os instrumentos do FluidR3 (licença MIT). Só o telão baixa. Para usar outra música, troque o arquivo e acerte o começo e a duração da volta em `TRILHA`, em `src/festa.js`.

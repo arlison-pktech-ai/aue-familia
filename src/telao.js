@@ -1,12 +1,14 @@
 import './estilo.css';
 import './telao.css';
+import './telao-novos.css';
 import qrcode from 'qrcode-generator';
 import { telao as abreRede, sufixoLocal } from './rede.js';
 import { TEMAS, MOSCA, DESENHOS, QUEM, BARALHOS, CATEGORIAS } from './conteudo.js';
 import { som, fala, festa, estoura, paraFesta, musica, trilha, somLigado, vozLigada, musicaVale } from './festa.js';
 import { calmo, pintaPalco, agita, enfeita, bate, conta } from './cena.js';
+import { criaJogosNovos } from './telao-novos.js';
 import {
-  $, esc, fmt, sorteia, embaralha, novoId, lista, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, emCasas,
+  $, esc, fmt, fmtAno, sorteia, embaralha, novoId, lista, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, emCasas,
   BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou, cifra, TIMES, ic, medalha, tom, estouro, COR, corDoPalco, marca, letreiro, NOME, proximaVirada, APOSTAS, valorAposta, sinal, LETRAS_STOP, chaveStop, valeStop,
 } from './comum.js';
 
@@ -37,33 +39,50 @@ const pontos = (rotulo, g) => {
   for (const [i, v] of Object.entries(g)) H.prova[i] = (H.prova[i] || 0) + v;
   H.log.push({ l: rotulo, g }); if (H.log.length > 40) H.log.shift();
 };
-/** Sorteia itens ainda não usados; quando acabam, recomeça. */
-const inedito = (chave, total, n = 1) => {
-  let us = H.usadas[chave] || [];
-  let l = Array.from({ length: total }, (_, i) => i).filter(i => !us.includes(i));
-  if (l.length < n) { us = []; l = Array.from({ length: total }, (_, i) => i); }
-  const r = embaralha(l).slice(0, n);
-  H.usadas[chave] = [...us, ...r];
-  return r;
+/** Sorteia n números de 0 a total - 1 sem repetir os que já saíram; quando acabam, recomeça. origem(i) diz em que lista e posição o item fica marcado. */
+const inedito = (chave, total, n = 1, origem = i => [chave, i]) => {
+  const todos = Array.from({ length: total }, (_, i) => [i, ...origem(i)]);
+  let l = todos.filter(([, c, k]) => !H.usadas[c]?.includes(k));
+  if (l.length < n) { for (const [, c] of todos) delete H.usadas[c]; l = todos; }
+  return embaralha(l).slice(0, n).map(([i, c, k]) => { (H.usadas[c] ||= []).push(k); return i; });
 };
+/** Cada pergunta fica marcada na lista do próprio tema: a que saiu num tema não volta no Tudo misturado nem na torta. */
+const ORIGEM = new Map(TEMAS.flatMap(t => [...t.q.map((q, i) => [q, ['q' + t.nome, i]]), ...t.v.map((v, i) => [v, ['v' + t.nome, i]])]));
+const ineditas = (chave, l, n) => inedito(chave, l.length, n, i => ORIGEM.get(l[i]) || [chave, i]).map(i => l[i]);
+// até dezembro de 2026, o Tudo misturado marcava numa lista só, com 10 perguntas e 6 frases por tema
+for (const [c, n] of [['q', 10], ['v', 6]]) {
+  for (const i of H.usadas[c + 'Tudo misturado'] || []) { const k = c + TEMAS[Math.floor(i / n)]?.nome; if (!H.usadas[k]?.includes(i % n)) (H.usadas[k] ||= []).push(i % n); }
+  delete H.usadas[c + 'Tudo misturado'];
+}
 const resta = G => (G?.pa ?? Math.max(0, (G?.end || 0) - Date.now()));
 const fase = (ph, ms) => { H.G.ph = ph; H.G.end = Date.now() + ms; };
 let ultimoAviso;
 const avisa = (t, e = '') => { const a = $('aviso'); a.innerHTML = (e && medalha(e)) + esc(t); a.style.animation = 'none'; void a.offsetWidth; a.style.animation = ''; clearTimeout(ultimoAviso); ultimoAviso = setTimeout(() => { a.innerHTML = ''; }, 5000); };
 
 // ---------- rede
-let rede, noAr = false, marcado = 0;
+let rede, noAr = false, marcado = 0, sai = 0, ultima = 0, momentoNoAr = '';
 const publicaJa = () => {
   clearTimeout(marcado); marcado = 0;
   const G = H.G, j = G && jogos[G.m];
+  ultima = Date.now(); momentoNoAr = momentoDe();
   rede?.publica({
     m: G?.m || 'espera', festa: H.festa, ctl: H.ctl, left: resta(G), pausa: G?.pa != null,
-    pl: H.pl.map(p => ({ i: p.p, n: p.n, e: p.e, x: p.x, sd: p.sd })),
+    pl: H.pl.map(p => ({ i: p.p, n: p.n, e: p.e, x: p.x - (j?.oculta?.(G, p.p) || 0), sd: p.sd })),
     ac: H.ctl ? acoes().filter(a => !a.tv).map(a => [a.id, a.l, a.p ? 1 : 0, a.i || '']) : [],
     g: j ? j.pub(G) : null,
   });
 };
-const publica = () => { marcado ||= setTimeout(publicaJa, 40); };
+/**
+ * Cada envio conta uma vez por aparelho ligado, e a conexão gratuita derruba todo mundo acima de 100 por segundo.
+ * Mudança de fase, bola ou vez sai na hora; o resto (mais um voto, mais uma resposta) espera e vai junto.
+ */
+const momentoDe = () => { const G = H.G; return [G?.m, H.menu, G?.k, G?.i, G?.ph, G?.pa != null, G?.ci, G?.vz, G?.n?.length, G?.feito, G?.trocou, H.ctl].join(); };
+const publica = (logo = 0) => {
+  const agora = Date.now(), ritmo = 350 + H.pl.filter(p => !p.bot && vivo(p)).length * 25 + (['corrida', 'cabo'].includes(H.G?.m) ? 900 : 0);
+  const em = momentoDe() !== momentoNoAr ? agora + 40 : Math.max(agora + 40, ultima + (logo === 1 ? 350 : ritmo));
+  if (marcado && em >= sai) return;
+  clearTimeout(marcado); sai = em; marcado = setTimeout(publicaJa, em - agora);
+};
 const muda = () => { guarda('aue-telao', H); desenha(); publica(); };
 const conecta = () => {
   rede?.fecha();
@@ -83,14 +102,16 @@ function recebe(m) {
     while (H.pl.some(x => x.p !== pid && x.n.toLowerCase() === n.toLowerCase())) n = `${base} ${k++}`;
     const e = AVATARES.includes(m.e) ? m.e : AVATARES[0];
     if (p) Object.assign(p, { n, e });
-    else { H.pl.push({ p: pid, s: id, n, e, sd: ++H.sd, x: 0 }); if (H.G?.m === 'mimica') jogos.mimica.acerta(H.G); som.entra(); avisa(`${n} entrou no jogo!`, e); }
+    else { H.pl.push({ p: pid, s: id, n, e, sd: ++H.sd, x: 0 }); if (H.G?.m === 'mimica') jogos.mimica.acerta(H.G); if (H.G) jogos[H.G.m].chegou?.(H.G, acha(pid)); som.entra(); avisa(`${n} entrou no jogo!`, e); }
     vistoEm.set(pid, Date.now());
     return muda();
   }
-  if (!p) return publica();
+  // "q" é pedido de estado: quem acabou de abrir ou voltou para a página. Os outros "oi" só avisam que o celular está ligado.
+  if (!p) return m.q && publica();
   const estava = vivo(p);
   vistoEm.set(pid, Date.now()); p.s = id;
-  if (m.t === 'oi') { publica(); if (!estava) desenha(); return; }
+  // quem acabou de abrir a página está sem nada na tela: responde logo
+  if (m.t === 'oi') { if (m.q || !estava) publica(1); if (!estava) desenha(); return; }
   if (m.t === 're') return REACOES.includes(m.e) && voa(m.e, p.n);
   if (m.t === 'cmd') return pid === H.ctl && acoes().some(a => a.id === m.c && !a.tv) && executa(m.c);
   const G = H.G;
@@ -118,7 +139,7 @@ const lugares = l => {
   return o.slice(0, 30).map(x => ({ ...x, pos: 1 + o.filter(y => y.k > x.k).length }));
 };
 const dePontos = tot => Object.entries(tot).filter(([i, v]) => v > 0 && acha(i)).map(([i, v]) => ({ i, k: v, v: `${fmt(v)} pontos` }));
-const NOMES = { quiz: 'do quiz', bingo: 'do bingo', desenho: 'do desenho', loteria: 'da loteria', quem: 'do Quem é?', mosca: 'do Na mosca', mimica: 'do Imagem e ação', stop: 'do Stop' };
+const NOMES = { quiz: 'do quiz', bingo: 'do bingo', desenho: 'do desenho', loteria: 'da loteria', quem: 'do Quem é?', mosca: 'do Na mosca', mimica: 'do Imagem e ação', stop: 'do Stop', corrida: 'da Corrida dos bichos', torta: 'do Torta na cara', bomba: 'da Bomba-relógio', cabo: 'do Cabo de guerra', impostor: 'do Impostor' };
 const resultado = G => (NOMES[G.m] ? (jogos[G.m].final ? jogos[G.m].final(G) : dePontos(H.prova)) : []);
 const abrePodio = G => { H.G = { m: 'podio', de: G.m, tit: `Pódio ${NOMES[G.m]}${G.m === 'quiz' ? ` ${G.tema}` : ''}`, l: lugares(resultado(G)), t0: Date.now(), feito: 0 }; };
 const volta = G => (resultado(G).length ? { id: 'sair', l: 'Encerrar e ver o pódio', i: 'podio' } : { id: 'sair', l: 'Voltar aos jogos' });
@@ -132,8 +153,8 @@ const jogos = {
       const tema = q => { const x = TEMA_DE.get(q); return x ? { te: x.e, tn: x.nome } : { te: t.e, tn: t.nome }; };
       const vf = t.v || [], nv = Math.min(vf.length, Math.max(Math.round(H.qtd * 0.35), H.qtd - t.q.length)), nq = Math.min(t.q.length, H.qtd - nv);
       const qs = embaralha([
-        ...inedito('q' + t.nome, t.q.length, nq).map(i => { const [p, ...o] = t.q[i], m = embaralha(o); return { t: p, o: m, c: m.indexOf(o[0]), ...tema(t.q[i]) }; }),
-        ...inedito('v' + t.nome, vf.length, nv).map(i => ({ t: vf[i][0], o: ['Verdadeiro', 'Falso'], c: vf[i][1] ? 0 : 1, vf: 1, ...tema(vf[i]) })),
+        ...ineditas('q' + t.nome, t.q, nq).map(q => { const [p, ...o] = q, m = embaralha(o); return { t: p, o: m, c: m.indexOf(o[0]), ...tema(q) }; }),
+        ...ineditas('v' + t.nome, vf, nv).map(q => ({ t: q[0], o: ['Verdadeiro', 'Falso'], c: q[1] ? 0 : 1, vf: 1, ...tema(q) })),
       ]);
       // a cada quatro perguntas, uma surpresa em dobro no meio; a última é a da aposta
       if (qs.length > 2) { for (const i of embaralha([...Array(qs.length - 1).keys()].slice(1)).slice(0, Math.floor(qs.length / 4))) qs[i].x2 = 1; qs.at(-1).ap = 1; }
@@ -477,7 +498,7 @@ const jogos = {
     html(G) {
       if (G.ph === 'q') return `<div class="meio">${cartaz(G.t)}<div class="duo">${anel}<p>Mandem um número pelo celular. Quem chegar mais perto ganha.</p></div></div>`;
       const l = Object.keys(G.an).filter(acha).sort((a, b) => this.dist(G, a) - this.dist(G, b)).slice(0, 5);
-      return `<div class="meio">${cartaz(G.t, 'p')}<div class="duo">${estouro(`<b style="--n:${String(G.v).length}" data-de="0" data-ate="${G.v}" data-cru="1">${G.v}</b>`, 'num')}<ol class="linhas">${l.map((i, n) => `<li style="--n:${n + 6}" class="${G.gn[i] ? 'w' : ''}">${pessoa(acha(i))}<b>chutou ${G.an[i]}</b><b>${G.gn[i] ? '+' + fmt(G.gn[i]) : ''}</b></li>`).join('') || '<li>Ninguém chutou.</li>'}</ol></div></div>`;
+      return `<div class="meio">${cartaz(G.t, 'p')}<div class="duo">${estouro(`<b style="--n:${fmtAno(G.v).length}" data-de="0" data-ate="${G.v}"${G.v < 1e4 ? ' data-cru="1"' : ''}>${fmtAno(G.v)}</b>`, 'num')}<ol class="linhas">${l.map((i, n) => `<li style="--n:${n + 6}" class="${G.gn[i] ? 'w' : ''}">${pessoa(acha(i))}<b>chutou ${fmtAno(G.an[i])}</b><b>${G.gn[i] ? '+' + fmt(G.gn[i]) : ''}</b></li>`).join('') || '<li>Ninguém chutou.</li>'}</ol></div></div>`;
     },
     pub: G => ({ k: G.k, t: G.t, ph: G.ph, an: G.ph === 'a' ? G.an : {}, dn: Object.keys(G.an), v: G.ph === 'a' ? G.v : null, gn: G.gn }),
     bot(G, p) { if (G.ph === 'q' && G.an[p.p] == null && Math.random() < 0.05) this.msg(G, p, { t: 'num', k: G.k, n: Math.round(G.v * (0.6 + Math.random() * 0.8)) }); },
@@ -742,6 +763,8 @@ const jogos = {
   },
 };
 
+Object.assign(jogos, criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publica, fase, resta, inedito, ineditas, TEMA_DE, abrePodio, volta, avisa, anel, cartaz }));
+
 let tracos = [], tela = null, robo = 0;
 function ligaTela() {
   const cv = $('cv');
@@ -755,9 +778,10 @@ const ARVORE = [['#16833b', [[0.5, 0.1], [0.3, 0.38], [0.7, 0.38], [0.5, 0.1]]],
 // ---------- menu e ações: a mesma lista vira botão no telão e no celular que tem o controle
 // o último campo é o tamanho do cartão na abertura: gd ocupa quatro casas, lg ocupa duas
 const MENU = [
-  ['temas', 'quiz', 'Quiz', 'Perguntas rápidas e aposta no final', 1, 'gd'], ['bingo', 'bingo', 'Bingo', 'Cartela no celular', 1], ['desenho', 'desenho', 'Desenho', 'Adivinhe o rabisco', 2],
-  ['mosca', 'mosca', 'Na mosca', 'O chute mais perto', 1], ['quem', 'quem', 'Quem é?', 'Vote em alguém', 2], ['mimica', 'mimica', 'Imagem e ação', 'Mímica e desenho em times', 4, 'lg'],
-  ['stop', 'stop', 'Stop', 'Uma letra só', 2], ['loteria', 'loteria', 'Loteria', '6 números', 1], ['podio', 'podio', 'Pódio geral', 'A soma de todos os jogos', 1, 'lg'], ['virada', 'virada', 'Virada', 'Contagem até meia-noite', 0, 'lg'],
+  ['temas', 'quiz', 'Quiz', 'Perguntas rápidas e aposta no final', 1, 'gd'], ['corrida', 'corrida', 'Corrida', 'Toque e dispare', 1], ['torta', 'torta', 'Torta na cara', 'Duelo de dois', 2], ['bomba', 'bombinha', 'Bomba-relógio', 'Responda e passe', 2],
+  ['cabo', 'cabo', 'Cabo de guerra', 'No ritmo', 2], ['impostor', 'impostor', 'Impostor', 'Quem não sabe?', 3], ['mimica', 'mimica', 'Imagem e ação', 'Em times', 4],
+  ['bingo', 'bingo', 'Bingo', 'Cartela no celular', 1], ['desenho', 'desenho', 'Desenho', 'Adivinhe', 2], ['stop', 'stop', 'Stop', 'Uma letra só', 2],
+  ['mosca', 'mosca', 'Na mosca', 'O mais perto', 1], ['quem', 'quem', 'Quem é?', 'Vote em alguém', 2], ['loteria', 'loteria', 'Loteria', '6 números', 1], ['podio', 'podio', 'Pódio geral', 'A soma de todos os jogos', 1, 'lg'], ['virada', 'virada', 'Virada', 'Contagem até meia-noite', 0, 'lg'],
 ];
 const temas = () => {
   const l = TEMAS.map((t, i) => ({ id: 'tema:' + i, ...t }));
@@ -785,7 +809,7 @@ function executa(a) {
   if (!H.G) {
     const x = MENU.find(m => m[0] === a);
     if (!x) return;
-    if (H.pl.length < x[4]) return avisa(x[4] > 1 ? `Este jogo precisa de pelo menos ${x[4] === 2 ? 'duas' : 'quatro'} pessoas.` : 'Espere alguém entrar pelo QR code.');
+    if (H.pl.length < x[4]) return avisa(x[4] > 1 ? `Este jogo precisa de pelo menos ${{ 2: 'duas', 3: 'três' }[x[4]] || 'quatro'} pessoas.` : 'Espere alguém entrar pelo QR code.');
     if (a === 'podio' && !ordem()[0]?.x) return avisa('O pódio aparece quando alguém tiver pontos.');
     H.prova = {}; H.G = jogos[a].novo(); return muda();
   }
@@ -799,7 +823,7 @@ const qr = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.cre
 const topo = () => {
   const G = H.G, j = G && jogos[G.m];
   document.title = `${H.festa || NOME} · Telão`;
-  poe($('topo'), `${marca(H.festa)}${G ? `<span class="qual">${ic(j.icone?.(G) || G.m)}<h1>${esc(j.titulo(G))}</h1></span>${j.passos?.(G) || ''}` : ''}<span class="info">${esc(j ? j.info(G) : '')}</span>
+  poe($('topo'), `${marca(H.festa)}${G ? `<span class="qual">${ic(j.icone?.(G) || (G.m === 'bomba' ? 'bombinha' : G.m))}<h1>${esc(j.titulo(G))}</h1></span>${j.passos?.(G) || ''}` : ''}<span class="info">${esc(j ? j.info(G) : '')}</span>
     ${G ? `<span class="sala"><span class="host">${esc(location.host)} · </span>sala<b>${H.sala}</b></span>` : ''}${noAr ? '' : '<span class="semrede">Conectando…</span>'}
     <button class="leve" data-d="pessoas">${ic('quem')}Pessoas</button><button class="leve" data-d="ajustes">${ic('ajustes')}Ajustes</button><button class="leve" data-d="cheia" aria-label="Tela cheia">${ic('cheia')}${G ? '' : 'Tela cheia'}</button>`);
 };
@@ -807,7 +831,7 @@ const cartao = (id, cor, icone, nome, sub, n, tam = '') => `<button class="jogo 
 const inicio = () => {
   const l = ordem(), t = H.menu === 'temas';
   const jogosHtml = t
-    ? `<div class="tit"><h2>Escolha o tema</h2><button class="leve" data-a="qtd">${H.qtd} perguntas</button><button class="leve" data-a="sair">Voltar</button></div><div class="grade tres ${temas().length % 3 === 2 ? 'oito' : ''}">${temas().map((x, i) => cartao(x.id, COR[x.e], x.e, x.nome, `${x.q.length + x.v.length} ${x.q.length + x.v.length === 1 ? 'pergunta' : 'perguntas'}`, i)).join('')}</div>${H.minhas.length ? '' : '<p class="dica">Dica: em Ajustes, dá para criar perguntas sobre a própria família.</p>'}`
+    ? `<div class="tit"><h2>Escolha o tema</h2><button class="leve" data-a="qtd">${H.qtd} perguntas</button><button class="leve" data-a="sair">Voltar</button></div><div class="grade tres ${temas().length % 3 === 2 ? 'oito' : ''} ${temas().length > 9 ? 'quatro' : ''}">${temas().map((x, i) => cartao(x.id, COR[x.e], x.e, x.nome, `${x.q.length + x.v.length} ${x.q.length + x.v.length === 1 ? 'pergunta' : 'perguntas'}`, i)).join('')}</div>${H.minhas.length ? '' : '<p class="dica">Dica: em Ajustes, dá para criar perguntas sobre a própria família.</p>'}`
     : `<div class="grade">${MENU.map(([id, e, n, d, , tam], i) => cartao(id, COR[id], e, n, d, i, tam)).join('')}</div>`;
   return `<div class="inicio"><section class="entrar"><h1>${letreiro(H.festa)}</h1><div class="cartaz"><div><h2>Aponte a câmera e entre!</h2><div class="qr">${qr(link())}</div><p style="--h:${location.host.length}">ou digite a sala em<br><b>${esc(location.host)}</b></p><p class="codigo" aria-label="Sala ${H.sala}">${[...H.sala].map(x => `<i>${x}</i>`).join('')}</p></div></div></section>
     <section class="menu">${jogosHtml}</section>
@@ -833,7 +857,7 @@ const turma = () => {
   el.firstChild.textContent = `${f.length}/${H.pl.length}`;
   for (const p of l) el.querySelector(`[data-p="${p.p}"] .av`)?.classList.toggle('foi', f.includes(p.p));
 };
-const ENFEITES = { quiz: G => ['?', G.ph === 'c' || !G.qs[G.i].te ? G.e : G.qs[G.i].te, '?'], podio: () => ['estrela', 'trofeu', 'coroa'], virada: () => ['estrela', 'brilho', 'brinde'], bingo: () => ['bingo', 'estrela'], loteria: () => ['aposta', 'loteria'], mimica: () => ['mimica', 'desenho'], stop: () => ['stop', 'relogio'], mosca: () => ['mosca', '?'], quem: () => ['quem', '?'], desenho: () => ['desenho', '?'] };
+const ENFEITES = { quiz: G => ['?', G.ph === 'c' || !G.qs[G.i].te ? G.e : G.qs[G.i].te, '?'], podio: () => ['estrela', 'trofeu', 'coroa'], virada: () => ['estrela', 'brilho', 'brinde'], bingo: () => ['bingo', 'estrela'], loteria: () => ['aposta', 'loteria'], mimica: () => ['mimica', 'desenho'], stop: () => ['stop', 'relogio'], mosca: () => ['mosca', '?'], quem: () => ['quem', '?'], desenho: () => ['desenho', '?'], corrida: () => ['corrida', 'raio', 'banana'], torta: () => ['torta', '?'], bomba: () => ['bombinha', 'relogio'], cabo: () => ['cabo', 'bandeira'], impostor: () => ['impostor', 'olho', '?'] };
 /** Rede de segurança: pergunta comprida diminui até caber no letreiro, e se o resto não couber (muita gente, muitos botões) o palco inteiro encolhe. */
 const naoCabe = p => {
   const q = p.firstElementChild, px = parseFloat;
@@ -959,7 +983,7 @@ function dlgPessoas() {
     if (a === 'tira') return certeza(b, () => { H.pl = H.pl.filter(p => p.p !== pid); if (H.ctl === pid) H.ctl = ''; saiu(); });
     saiu();
   });
-  const saiu = () => { if (H.G?.m === 'desenho' && !acha(H.G.a)) { if (H.pl.length > 1) H.G = jogos.desenho.novo(); else H.G = null; } if (H.G?.m === 'mimica') { const g = H.G; jogos.mimica.acerta(g); if (H.pl.length < 4) H.G = null; else if (g.ph !== 'cfg' && !acha(g.a)) jogos.mimica.vez(g); } muda(); dlgPessoas(); };
+  const saiu = () => { if (H.G?.m === 'desenho' && !acha(H.G.a)) { if (H.pl.length > 1) H.G = jogos.desenho.novo(); else H.G = null; } if (H.G?.m === 'mimica') { const g = H.G; jogos.mimica.acerta(g); if (H.pl.length < 4) H.G = null; else if (g.ph !== 'cfg' && !acha(g.a)) jogos.mimica.vez(g); } if (H.G) jogos[H.G.m].saiu?.(H.G); muda(); dlgPessoas(); };
 }
 
 function dlgBrinde() {
