@@ -11,8 +11,9 @@ const NOMES = {
   pirata: 'pirate-captain', astronauta: 'astronaut-helmet',
   // jogos
   quiz: 'brain', bingo: 'marbles', desenho: 'pencil', mimica: 'drama-masks', mosca: 'bullseye', quem: 'three-friends', loteria: 'perspective-dice-six-faces-random', podio: 'podium-winner', virada: 'firework-rocket', stop: 'stop-sign',
+  corrida: 'running-shoe', torta: 'pie-slice', bombinha: 'unlit-bomb', impostor: 'spy', banana: 'banana-peeled', bandeira: 'checkered-flag', caveira: 'skull-crossed-bones', vida: 'hearts', mao: 'button-finger', fala: 'megaphone', olho: 'semi-closed-eye', puxa: 'sprint',
   // temas
-  misturado: 'card-random', familia: 'family-house', natal: 'pine-tree', brasil: 'brazil-flag', mundo: 'earth-america', ciencia: 'microscope', musica: 'musical-notes', brinde: 'champagne-cork', mesa: 'hot-meal',
+  misturado: 'card-random', familia: 'family-house', natal: 'pine-tree', brasil: 'brazil-flag', mundo: 'earth-america', ciencia: 'microscope', musica: 'musical-notes', brinde: 'champagne-cork', mesa: 'hot-meal', amazonia: 'frog', pegadinha: 'light-bulb', tunel: 'audio-cassette',
   pata: 'paw-print', acao: 'run', profissao: 'chef-toque', filme: 'clapperboard', objeto: 'umbrella', esporte: 'soccer-ball', comida: 'pizza-slice', lugar: 'treasure-map', personagem: 'cape', festa: 'party-popper',
   nome: 'talk', praia: 'beach-ball', marca: 'price-tag', tio: 'mustache', presente: 'present',
   // reações
@@ -23,6 +24,8 @@ const NOMES = {
 };
 // desenhados para o app
 const PROPRIOS = {
+  // dois bonecos puxando a corda, com a fita no meio
+  cabo: '<path d="M22 232h468v34H22z"/><path d="M232 180h48v138h-48z"/><circle cx="66" cy="146" r="46"/><circle cx="446" cy="146" r="46"/><path d="M58 206l58-14 104 40-10 36-86-22 34 88 82 92-34 34-96-84zM454 206l-58-14-104 40 10 36 86-22-34 88-82 92 34 34 96-84z"/><path d="M104 322l44 30-52 108-48-14zM408 322l-44 30 52 108 48-14z"/>',
 };
 const usados = Object.entries(NOMES).map(([k, n]) => {
   const i = fonte.icons[n];

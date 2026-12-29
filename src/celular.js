@@ -1,12 +1,14 @@
 import './estilo.css';
 import './celular.css';
+import './celular-novos.css';
 import { celular as abreRede } from './rede.js';
 import {
-  $, esc, fmt, novoId, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, emCasas, sorteia,
+  $, esc, fmt, fmtAno, novoId, guarda, carrega, poe, publico, AVATARES, REACOES, LETRAS, relogio, falta, emCasas, sorteia,
   cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, decifra, TIMES, ic, medalha, estouro, corDoPalco, marca, letreiro, NOME, APOSTAS, valorAposta, sinal, valeStop,
 } from './comum.js';
 import { pintaPalco, enfeita, conta } from './cena.js';
 import { estoura, festa, paraFesta } from './festa.js';
+import { criaTelasNovas } from './celular-novos.js';
 
 const URLP = new URLSearchParams(location.search);
 // ?eu=2 separa jogadores em abas do mesmo navegador, só para testes
@@ -235,10 +237,10 @@ const telas = {
   mosca: {
     html(g) {
       nova(g.k);
-      if (g.ph === 'a') return espera(`A resposta é ${g.v}`, `<p class="faz">${g.an[EU] != null ? `Seu chute: ${g.an[EU]}` : 'Você não chutou.'}</p>${g.gn[EU] ? `${g.an[EU] === g.v ? '<p>Na mosca!</p>' : ''}<b class="gigante" style="font-size:68px">+${fmt(g.gn[EU])}</b>` : ''}`, 'mosca');
+      if (g.ph === 'a') return espera(`A resposta é ${fmtAno(g.v)}`, `<p class="faz">${g.an[EU] != null ? `Seu chute: ${fmtAno(g.an[EU])}` : 'Você não chutou.'}</p>${g.gn[EU] ? `${g.an[EU] === g.v ? '<p>Na mosca!</p>' : ''}<b class="gigante" style="font-size:68px">+${fmt(g.gn[EU])}</b>` : ''}`, 'mosca');
       return `<div class="cartao"><h2>${esc(g.t)}</h2><b id="tm" class="cont"></b><form id="fm"><input id="num" inputmode="numeric" pattern="[0-9.]*" maxlength="10" autocomplete="off" aria-label="Seu chute" placeholder="Só o número" class="cod"><button>Mandar chute</button></form><p class="msg" id="msg" aria-live="polite"></p></div>`;
     },
-    depois(g) { if (g.ph === 'q') aviso(resp.n != null ? `Seu chute: ${resp.n}. Dá para trocar até o tempo acabar.` : ''); },
+    depois(g) { if (g.ph === 'q') aviso(resp.n != null ? `Seu chute: ${fmtAno(resp.n)}. Dá para trocar até o tempo acabar.` : ''); },
   },
 
   podio: {
@@ -253,6 +255,9 @@ const telas = {
   },
   virada: { html: g => espera(g.foi ? `Feliz Ano Novo, ${S.festa || 'família'}!` : `Falta pouco para ${g.ano}`, `<b id="vt" class="gigante">${g.foi ? g.ano : ''}</b>`), muda(g, a) { if (g.foi && a && !a.foi) { vibra([200, 100, 200, 100, 400]); festa(true); } } },
 };
+
+const novas = criaTelasNovas({ P, EU, eu, estado: () => S, nome, espera, pontinhos, vibra, salva, manda: m => rede.manda(m), envia: m => rede.envia(m), pinta: () => pinta(), aviso, fimEm: () => fim });
+Object.assign(telas, novas.telas);
 
 // ---------- quadro de desenho
 let tr = [], cor = CORES[0][1], buf = [], pn;
@@ -286,7 +291,9 @@ function pinta() {
   poe($('cab'), u ? `${marca(S.festa)}<span class="quem">${medalha(u.e)}<span class="nm">${esc(u.n)}</span></span><b id="meup"></b>` : '');
   const pts = $('meup');
   if (pts && pts.dataset.ate !== String(u.x)) { pts.dataset.de = pts.dataset.ate ?? u.x; pts.dataset.ate = u.x; delete pts.dataset.ok; pts.className = ''; void pts.offsetWidth; pts.className = 'pula'; conta(); }
-  $('rea').hidden = !u;
+  // nos momentos de tocar rápido, a barra de reações sai de baixo dos dedos
+  const foco = !!u && !!telas[S.m]?.foco?.(S.g);
+  $('rea').hidden = !u || foco; document.body.classList.toggle('foco', foco);
   const manda = u && S.ctl === EU && S.ac.length;
   $('ctl').hidden = !manda;
   if (manda) poe($('ctl'), `<details open><summary>${ic('controle')} Você está no controle</summary><div>${S.ac.map(([id, l, p, i]) => `<button class="${p ? '' : 'leve'}" data-cmd="${esc(id)}">${ic(i)}${esc(l)}</button>`).join('')}</div></details>`);
@@ -301,7 +308,7 @@ function pinta() {
   const g = S.g;
   pintaPalco(corAgora(g));
   enfeita(S.m === 'espera' ? ['?', 'estrela', 'trofeu'] : S.m === 'podio' ? ['estrela', 'coroa'] : [], 7);
-  vira([S.m, g?.k, g?.i, g?.ph, S.pausa, g?.ci, g?.feito, S.m === 'bingo' && g.n.length, S.m === 'quiz' && (resp.o != null || resp.ap != null)].join());
+  vira([S.m, g?.k, g?.i, g?.ph, S.pausa, g?.ci, g?.vz, g?.feito, S.m === 'bingo' && g.n.length, S.m === 'quiz' && (resp.o != null || resp.ap != null)].join());
   if (antes && antes.m !== S.m) paraFesta();
   if (antes?.g !== g) { t.muda?.(g, antes?.m === S.m ? antes.g : null); antes = S; }
   poe($('app'), t.html(g));
@@ -325,7 +332,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   const d = b.dataset;
-  if (d.re) { if (Date.now() - ultRea < 600) return; ultRea = Date.now(); vibra(10); b.classList.remove('pula'); void b.offsetWidth; b.classList.add('pula'); return void rede.envia({ t: 're', id: P.id, e: d.re }); }
+  if (d.re) { if (Date.now() - ultRea < 1200) return; ultRea = Date.now(); vibra(10); b.classList.remove('pula'); void b.offsetWidth; b.classList.add('pula'); return void rede.envia({ t: 're', id: P.id, e: d.re }); }
   if (d.cmd) { vibra(15); return void rede.envia({ t: 'cmd', id: P.id, c: d.cmd }); }
   if (d.av) { P.e = d.av; salva(); poe($('meuav'), medalha(P.e)); for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); return; }
   if (S?.g && eu()) telas[S.m]?.clica?.(S.g, d, b);
@@ -337,6 +344,7 @@ document.addEventListener('submit', e => {
   if (f === 'fs') { const c = limpa($('cod').value); if (c.length === 4) location.href = `/?s=${c}`; else $('cod').focus(); }
   if (f === 'fn') { P.n = $('nome').value.trim(); if (!P.n) return $('nome').focus(); salva(); pedindo = Date.now(); rede.envia({ t: 'join', id: P.id, n: P.n, e: P.e }); setTimeout(pinta, 4100); navigator.wakeLock?.request('screen').catch(() => {}); pinta(); }
   if (f === 'fst') telas.stop.proximo();
+  novas.formularios[f]?.();
   if (f === 'fg') { const g = $('gue').value.trim(); if (!g) return; $('gue').value = ''; aviso('Enviado…'); rede.envia({ t: 'gue', id: P.id, k: S.g.k, g }); }
   if (f === 'fm') { const v = $('num').value.replace(/\D/g, ''); if (!v) return $('num').focus(); resp.n = +v; $('num').blur(); rede.envia({ t: 'num', id: P.id, k: S.g.k, n: +v }); pinta(); }
 });
@@ -355,8 +363,9 @@ if (sala) {
     },
     conexao: ok => { caiu = !ok; $('rede').hidden = ok; $('rede').textContent = 'Sem conexão. Tentando de novo…'; if (ok) oi(); },
   });
-  const oi = () => rede.envia({ t: 'oi', id: P.id });
-  setInterval(() => { if (!document.hidden) oi(); }, 10000);
+  const oi = (q = 1) => rede.envia({ t: 'oi', id: P.id, q });
+  // quem acabou de mandar outra coisa já mostrou que está aqui
+  setInterval(() => { if (!document.hidden && Date.now() - rede.falou() > 6000) oi(S ? 0 : 1); }, 10000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { oi(); if (eu()) navigator.wakeLock?.request('screen').catch(() => {}); } });
   setInterval(() => {
     if (caiu || document.hidden) return;

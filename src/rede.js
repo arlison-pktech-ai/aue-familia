@@ -64,22 +64,33 @@ export function celular(sala, { estado, conexao }) {
   const nome = canal(sala, 'cel');
   const b = LOCAL && new BroadcastChannel(nome);
   let fila = Promise.resolve();
-  const posta = async m => {
+  let falou = 0;
+  const posta = async (m, vezes = 5) => {
+    falou = Date.now();
     if (b) return b.postMessage(m);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < vezes; i++) {
       try {
         const r = await fetch(`${URL_TEMPO_REAL}/realtime/v1/api/broadcast`, {
           method: 'POST',
           headers: { apikey: CHAVE, 'Content-Type': 'application/json' },
           body: JSON.stringify({ messages: [{ topic: nome, event: 'm', payload: m, private: false }] }),
-          signal: AbortSignal.timeout(6000),
+          signal: AbortSignal.timeout(vezes > 1 ? 6000 : 2500),
         });
         if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)) return;
       } catch { /* tenta de novo */ }
-      await espera(400 * (i + 1));
+      if (vezes > 1) await espera(400 * (i + 1));
     }
+  };
+  /** Só a mais nova importa (corrida, cabo de guerra): enquanto uma viaja, as seguintes se substituem em vez de formar fila. */
+  let novinha = null, viajando = false;
+  const manda = async m => {
+    novinha = m;
+    if (viajando) return;
+    viajando = true;
+    while (novinha) { const x = novinha; novinha = null; await posta({ ...x, mid: Math.random().toString(36).slice(2) }, 1); }
+    viajando = false;
   };
   // uma mensagem por vez, na ordem
   const envia = m => (fila = fila.then(() => posta({ ...m, mid: Math.random().toString(36).slice(2) })));
-  return { envia, fecha() { tela.fecha(); if (b) b.close(); } };
+  return { envia, manda, falou: () => falou, fecha() { tela.fecha(); if (b) b.close(); } };
 }
