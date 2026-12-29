@@ -58,11 +58,9 @@ const SONS = {
     acorde([698, 880, 1047], 0.72, 0.3); acorde([784, 988, 1175], 1.0, 0.3); acorde([1047, 1319, 1568], 1.3, 1.3, 0.1);
     sopro(1.3, 1.6, 9000, 5000, 0.24, 0.4); nota(131, 1.3, 1.1, 'sine', 0.45);
   },
-  // corrida, torta, bomba e cabo de guerra
+  // corrida, bomba e cabo de guerra
   escorrega: () => { nota(1400, 0, 0.42, 'sine', 0.2, 260); nota(180, 0.42, 0.16, 'triangle', 0.3, 80); sopro(0.42, 0.14, 900, 400, 0.2); },
   turbo: () => { nota(160, 0, 0.5, 'sawtooth', 0.1, 900); sopro(0, 0.55, 500, 6000, 0.18); },
-  buzina: () => { [349, 440].forEach(f => { nota(f, 0, 0.16, 'square', 0.09); nota(f, 0.22, 0.5, 'square', 0.1); }); },
-  voo: () => { nota(420, 0, 0.7, 'sine', 0.2, 1100); sopro(0, 0.7, 700, 2800, 0.22, 1.2); nota(1100, 0.7, 1.75, 'sine', 0.16, 110); sopro(0.7, 1.7, 1500, 160, 0.16, 2); },
   splat: () => { sopro(0, 0.32, 1500, 180, 0.6, 0.5); nota(190, 0, 0.26, 'sine', 0.55, 46); [0.1, 0.19, 0.31, 0.5].forEach((t, i) => nota(420 - i * 60, t, 0.09, 'sine', 0.14, 160)); },
   tictac: a => { nota(a ? 1500 : 1050, 0, 0.045, 'square', 0.11); nota(a ? 220 : 170, 0, 0.06, 'triangle', 0.2); },
   passou: () => { sopro(0, 0.2, 700, 3600, 0.2); nota(330, 0, 0.18, 'triangle', 0.2, 740); },

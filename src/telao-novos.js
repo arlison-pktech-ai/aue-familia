@@ -1,9 +1,9 @@
-// Os jogos de movimento, no telão: corrida dos bichos, torta na cara, bomba-relógio, cabo de guerra e impostor.
+// Os jogos de movimento, no telão: corrida dos bichos, bomba-relógio, cabo de guerra e impostor.
 // O movimento é todo desenhado aqui, a partir de poucos dados: os celulares só mandam somas, e a TV preenche o caminho entre uma e outra.
-import { TEMAS, PEDIDOS, BARALHOS } from './conteudo.js';
+import { PEDIDOS, BARALHOS } from './conteudo.js';
 import { som, fala, festa, estoura } from './festa.js';
 import { calmo, agita, bate } from './cena.js';
-import { $, esc, fmt, sorteia, embaralha, novoId, poe, ic, medalha, tom, estouro, TIMES, LETRAS, cifra, acertou, chaveStop, valeStop, cadencia, BATIDAS, CREME, TORTA } from './comum.js';
+import { $, esc, fmt, sorteia, embaralha, novoId, poe, ic, medalha, tom, estouro, TIMES, LETRAS, cifra, acertou, chaveStop, valeStop, cadencia, BATIDAS } from './comum.js';
 
 const id8 = () => novoId().slice(0, 8);
 const seg1 = ms => (ms / 1000).toFixed(1).replace('.', ',');
@@ -11,7 +11,7 @@ const limita = (v, a, b) => Math.min(b, Math.max(a, v));
 /** Bichinho de corpo inteiro: a carinha da pessoa com corpo e pernas. */
 const bicho = e => `<span class="corpo v${tom(e)}"><i class="pe a"></i><i class="pe b"></i><i class="tronco"></i>${medalha(e)}</span>`;
 
-export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publica, fase, resta, inedito, ineditas, TEMA_DE, abrePodio, volta, avisa, anel, cartaz }) {
+export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publica, fase, resta, inedito, abrePodio, volta, avisa, anel, cartaz }) {
   const ligados = () => { const l = H.pl.filter(vivo); return l.length ? l : H.pl; };
   const contam = l => l.filter(i => acha(i));
   const eh = (G, ph) => H.G === G && G.ph === ph;
@@ -282,108 +282,6 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
     saiu(G) { if (H.pl.length < 2) H.G = null; else if (G.ph === 'cfg' && G.times.some(t => !contam(t.g).length)) this.divide(G); },
   };
 
-  // ---------- torta na cara: duelo de dois, quem aperta primeiro responde
-  const TODAS = TEMAS.flatMap(t => t.q);
-  // a torta voa rápido, chega perto e entra em câmera lenta; os celulares só ficam sabendo de quem levou na hora da batida
-  const BATE = calmo ? 60 : 2450;
-  const torta = {
-    oculta: (G, i) => (G.ph === 't' && Date.now() < G.bate ? G.gn[i] || 0 : 0),
-    novo() {
-      const G = { m: 'torta', k: id8(), i: -1, n: Math.max(5, Math.ceil(ligados().length / 2)), jog: {}, lev: {}, end: 0 };
-      this.duelo(G);
-      return G;
-    },
-    /** Chama os dois que menos jogaram, de preferência com o celular ligado. */
-    duelo(G) {
-      const l = embaralha(ligados().length > 1 ? ligados() : H.pl).sort((a, b) => (G.jog[a.p] || 0) - (G.jog[b.p] || 0));
-      const [q] = ineditas('', TODAS, 1), x = TEMA_DE.get(q), [t, ...o] = q, m = embaralha(o);
-      Object.assign(G, { i: G.i + 1, d: [l[0].p, l[1].p], ap: {}, bz: {}, pr: '', o: null, vit: [], gan: '', q: { t, o: m, c: m.indexOf(o[0]), te: x.e, tn: x.nome } });
-      for (const i of G.d) G.jog[i] = (G.jog[i] || 0) + 1;
-      G.ph = 'v'; G.dur = 7000; G.end = Date.now() + 7000; som.sobe();
-      fala(`${nome(G.d[0])} contra ${nome(G.d[1])}!`);
-    },
-    titulo: G => `Torta na cara · duelo ${G.i + 1} de ${G.n}`,
-    info: G => (G.ph === 'v' || G.ph === 'p' ? `${Object.keys(G.ap).length} ${Object.keys(G.ap).length === 1 ? 'palpite' : 'palpites'}` : ''),
-    acts: G => [{ id: 'pula', l: G.ph === 't' ? (G.i >= G.n - 1 ? 'Ver o pódio' : 'Próximo duelo') : 'Pular', p: G.ph === 't' }, { id: 'encerra', l: 'Encerrar jogo' }],
-    faz(G, a) { if (a === 'pula') this.avanca(G); if (a === 'encerra') this.termina(G); },
-    termina(G) { if (Object.values(H.prova).some(v => v > 0)) abrePodio(G); else { H.G = null; avisa('Ninguém pontuou desta vez.'); } },
-    avanca(G) {
-      if (G.ph === 'v') { fase('p', Math.min(5600, 2000 + G.q.t.length * 32)); som.pergunta(); return; }
-      if (G.ph === 'p') { G.dur = 12000; fase('b', 12000); som.buzina(); return; }
-      if (G.ph === 'b') {
-        const l = Object.entries(G.bz).sort((a, b) => a[1] - b[1]);
-        if (!l.length) { G.vit = [...G.d]; return this.joga(G); }
-        G.pr = l[0][0]; G.dur = 10000; fase('o', 10000); som.trava(); return;
-      }
-      if (G.ph === 'o') { fase('s', 1500); som.rufo(1.5); return; }
-      if (G.ph === 's') {
-        const bom = G.o === G.q.c, outro = G.d.find(i => i !== G.pr);
-        G.gan = bom ? G.pr : outro; G.vit = [bom ? outro : G.pr]; return this.joga(G);
-      }
-      if (G.i < G.n - 1 && H.pl.length > 1) this.duelo(G); else this.termina(G);
-    },
-    joga(G) {
-      for (const i of G.vit) G.lev[i] = (G.lev[i] || 0) + 1;
-      const g = {}; if (G.gan) { g[G.gan] = 500; for (const [i, v] of Object.entries(G.ap)) if (v === G.gan && acha(i)) g[i] = 200; }
-      G.gn = g; pontos('Torta na cara', g);
-      G.bate = Date.now() + BATE; fase('t', 6600 + BATE); som.voo(); setTimeout(() => { if (eh(G, 't')) { som.splat(); agita(5); publica(); } }, BATE);
-      setTimeout(() => { if (eh(G, 't')) fala(G.vit.length > 1 ? 'Torta nos dois!' : `Torta na cara de ${nome(G.vit[0])}!`); }, BATE + 550);
-    },
-    tick(G) { if (resta(G) <= 0) { this.avanca(G); muda(); } },
-    msg(G, p, m) {
-      if (m.k !== `${G.k}-${G.i}`) return;
-      const joga = G.d.includes(p.p);
-      if (m.t === 'apt' && !joga && 'vpb'.includes(G.ph) && G.d.includes(m.o) && !G.ap[p.p]) { G.ap[p.p] = m.o; return muda(); }
-      if (m.t === 'bz' && joga && G.ph === 'b' && G.bz[p.p] == null && +m.ms >= 0) {
-        // vale o tempo medido no celular: quem tem internet mais lenta não perde por isso
-        G.bz[p.p] = Math.round(+m.ms); som.trava(); G.end = Object.keys(G.bz).length > 1 ? Date.now() : Math.min(G.end, Date.now() + 500);
-        return;
-      }
-      if (m.t === 'rsp' && p.p === G.pr && G.ph === 'o' && G.q.o[m.o] != null) { G.o = m.o; this.avanca(G); muda(); }
-    },
-    html(G) {
-      const [a, b] = G.d.map(i => acha(i) || { n: '', e: '' }), q = G.q;
-      if (G.ph === 'v') return `<div class="versus"><div class="lut a">${medalha(a.e)}<h2>${esc(a.n)}</h2></div><div class="xis">${estouro('<b>X</b>')}</div><div class="lut b">${medalha(b.e)}<h2>${esc(b.n)}</h2></div><p>Quem ganha o duelo? Dê o seu palpite no celular e leve 200 pontos.</p></div>`;
-      if (G.ph === 't') {
-        const v = G.vit.map(acha).filter(Boolean), g = acha(G.gan), aps = Object.values(G.ap).filter(x => x === G.gan).length;
-        return `<div class="cenatorta ${v.length > 1 ? 'dois' : ''}"><div class="alvos">${v.map(p => `<div class="alvo"><div class="rosto">${medalha(p.e)}${CREME}</div>${TORTA}<h2>${esc(p.n)}</h2></div>`).join('')}</div>
-          <div class="placas"><h2 class="grita2">${v.length > 1 ? 'Torta nos dois!' : 'Torta na cara!'}</h2><p class="era2"><small>${esc(q.t)}</small>${ic('certo')}${esc(q.o[q.c])}</p>${g ? `<p class="livre">${medalha(g.e)}<span>${esc(g.n)} escapou: <b>+500</b></span></p>` : '<p class="livre"><span>Ninguém apertou a tempo!</span></p>'}${aps ? `<p class="ap2">${aps} ${aps === 1 ? 'pessoa acertou' : 'pessoas acertaram'} o palpite: +200</p>` : ''}</div></div>`;
-      }
-      const lut = (p, i) => `<div class="canto c${i} ${G.pr ? (G.pr === G.d[i] ? 'vez' : 'fora') : ''}">${medalha(p.e)}<b>${esc(p.n)}</b>${G.pr && G.bz[G.d[i]] != null ? `<small>${(G.bz[G.d[i]] / 1000).toFixed(2).replace('.', ',')} s</small>` : ''}</div>`;
-      const meio = G.ph === 'p' ? '<div class="farol"><i></i><p>Esperem a luz verde…</p></div>' : G.ph === 'b' ? `<div class="farol vai"><i></i><p>Apertem!</p></div>${anel}`
-        : `<div class="ops duelo4">${q.o.map((x, i) => `<div class="op o${i} ${G.o === i ? 'marcada' : ''} ${x.length > 24 ? 'g' : ''}"><b>${LETRAS[i]}</b><span>${esc(x)}</span></div>`).join('')}</div>${G.ph === 'o' ? anel : ''}`;
-      return `<div class="tpq" data-fase="${G.ph}">${cartaz(q.t)}<div class="ringue">${lut(a, 0)}<div class="miolo">${meio}</div>${lut(b, 1)}</div></div>`;
-    },
-    entra(G) {
-      if (G.ph !== 't') return;
-      setTimeout(() => { if (!eh(G, 't')) return; for (const el of document.querySelectorAll('.cenatorta .rosto')) { const q = el.getBoundingClientRect(); respinga(q.x + q.width / 2, q.y + q.height / 2, q.width); } }, BATE);
-    },
-    pub(G) {
-      const r = { k: `${G.k}-${G.i}`, i: G.i, n: G.n, ph: G.ph === 't' && Date.now() < G.bate ? 'w' : G.ph, d: G.d, ap: G.ap, pr: G.pr, dur: G.dur, te: G.q.te };
-      if (G.ph !== 'v') r.t = G.q.t;
-      if (G.ph === 'o' || G.ph === 's') { r.o = G.q.o; r.r = G.o; }
-      if (r.ph === 't') Object.assign(r, { vit: G.vit, gan: G.gan, gn: G.gn, certa: G.q.o[G.q.c] });
-      return r;
-    },
-    bot(G, p) {
-      const k = `${G.k}-${G.i}`, joga = G.d.includes(p.p);
-      if (!joga && Math.random() < 0.1) this.msg(G, p, { t: 'apt', k, o: sorteia(G.d) });
-      if (joga && G.ph === 'b' && Math.random() < 0.3) this.msg(G, p, { t: 'bz', k, ms: Date.now() - (G.end - G.dur) });
-      if (G.ph === 'o' && p.p === G.pr && Math.random() < 0.12) this.msg(G, p, { t: 'rsp', k, o: Math.random() < 0.6 ? G.q.c : Math.floor(Math.random() * 4) });
-    },
-    saiu(G) { if (H.pl.length < 2) H.G = null; else if (G.d.some(i => !acha(i)) && G.ph !== 't') { G.n++; this.duelo(G); } },
-  };
-  /** Pingos de creme voando a partir do rosto. */
-  const respinga = (x, y, w) => {
-    if (calmo) return;
-    for (let i = 0; i < 16; i++) {
-      const p = document.createElement('i'), a = Math.random() * 6.283, d = w * (0.6 + Math.random() * 1.3), t = w * (0.04 + Math.random() * 0.1);
-      p.className = 'pingo'; p.style.cssText = `left:${x}px;top:${y}px;width:${t}px;height:${t}px`;
-      $('voa').append(p);
-      p.animate([{ transform: 'translate(-50%,-50%)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d - w * 0.2}px)`, opacity: 1, offset: 0.45 }, { transform: `translate(${Math.cos(a) * d * 1.15}px, ${Math.sin(a) * d + w * 0.9}px)`, opacity: 0 }], { duration: 1300 + Math.random() * 500, easing: 'cubic-bezier(.1,.7,.5,1)' }).onfinish = () => p.remove();
-    }
-  };
-
   // ---------- bomba-relógio: quem está com a bomba responde rápido e passa adiante
   const ROBOS = ['Abacaxi', 'Amora', 'Avião', 'Bola', 'Bolo', 'Banana', 'Casa', 'Caju', 'Café', 'Dado', 'Doce', 'Escada', 'Ervilha', 'Farofa', 'Fita', 'Feijão', 'Gato', 'Goiaba', 'Jabuti', 'Jaca', 'Laranja', 'Lua', 'Limão', 'Manga', 'Mala', 'Melancia', 'Navio', 'Ovo', 'Pato', 'Pipoca', 'Panela', 'Rabanada', 'Rede', 'Sapo', 'Sorvete', 'Tapioca', 'Tatu', 'Uva', 'Vaca', 'Violão'];
   const bomba = {
@@ -566,7 +464,7 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
         const p = acha(G.sus);
         return `<div class="julgado ${G.ph} ${G.ph === 'a' ? (G.pego ? 'pego' : 'livre2') : ''}">${p ? `<p class="tag2">A família acusou</p><div class="foco2">${medalha(p.e)}${G.ph === 'a' ? `<span class="carimbo">${G.pego ? 'Impostor!' : 'Inocente!'}</span>` : ''}</div><h2>${esc(p.n)}</h2>` : `<div class="foco2">${estouro(ic('impostor'))}</div><h2>Votos divididos!</h2>`}<p>${G.ph === 's' ? '…' : G.pego ? 'Mas ainda há uma última chance de escapar.' : 'O impostor continua à solta.'}</p></div>`;
       }
-      if (G.ph === 'c') return `<div class="meio chute"><div class="duo">${medalha(acha(G.imp)?.e)}<h2>${nm(G.imp)}, qual era a palavra?</h2>${anel}</div><div class="ops duelo4 seis">${G.op.map((x, i) => `<div class="op o${i % 4}"><span>${esc(x)}</span></div>`).join('')}</div></div>`;
+      if (G.ph === 'c') return `<div class="meio chute"><div class="duo">${medalha(acha(G.imp)?.e)}<h2>${nm(G.imp)}, qual era a palavra?</h2>${anel}</div><div class="ops seis">${G.op.map((x, i) => `<div class="op o${i % 4}"><span>${esc(x)}</span></div>`).join('')}</div></div>`;
       if (G.ph === 'f') {
         const l = Object.entries(G.gn).filter(([i]) => acha(i)).sort((a, b) => b[1] - a[1]).slice(0, 8);
         return `<div class="meio fimimp"><p class="tag">${ic(G.te)} A palavra era</p><h2 class="era">${esc(G.w)}</h2><div class="quemera">${medalha(acha(G.imp)?.e)}<p>${G.pego ? (G.adiv ? `<b>${nm(G.imp)}</b> foi pego, mas adivinhou a palavra!` : `<b>${nm(G.imp)}</b> era o impostor e foi pego!`) : `<b>${nm(G.imp)}</b> era o impostor e enganou a família!`}</p></div><div class="ganhos2">${l.map(([i, v]) => `<span>${medalha(acha(i).e)}${nm(i)} <b>+${fmt(v)}</b></span>`).join('') || '<span>Ninguém votou certo.</span>'}</div></div>`;
@@ -601,5 +499,5 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
     saiu(G) { if (H.pl.length < 3) H.G = null; else if (G.ph === 'f') return; else if (!acha(G.imp)) { avisa('O impostor saiu. Começando outra rodada.'); H.G = this.novo(); } else if (G.ph === 'd' && !acha(G.a)) this.vez(G); },
   };
 
-  return { corrida, torta, bomba, cabo, impostor };
+  return { corrida, bomba, cabo, impostor };
 }

@@ -1,6 +1,6 @@
 // Os jogos de movimento, no celular. Tudo que é rápido (toques, tropeços, ritmo) é resolvido aqui mesmo, sem esperar a rede:
 // o telão recebe só a soma, em intervalos que aumentam com o número de pessoas (veja cadencia em comum.js).
-import { $, esc, fmt, poe, ic, medalha, estouro, TIMES, LETRAS, decifra, acertou, valeStop, chaveStop, BATIDAS, CREME } from './comum.js';
+import { $, esc, fmt, poe, ic, medalha, estouro, TIMES, LETRAS, decifra, acertou, valeStop, chaveStop, BATIDAS } from './comum.js';
 import { estoura, festa } from './festa.js';
 import { bate, calmo } from './cena.js';
 
@@ -136,54 +136,6 @@ export function criaTelasNovas({ P, EU, eu, estado, nome, espera, pontinhos, vib
     },
   };
 
-  // ---------- torta na cara
-  const torta = {
-    foco: g => g.d.includes(EU) && 'pbo'.includes(g.ph),
-    html(g) {
-      const r = minha(g.k), joga = g.d.includes(EU), outro = nome(g.d.find(i => i !== EU)), [a, b] = g.d;
-      if (g.ph === 't') {
-        const v = g.gn[EU] || 0;
-        if (g.vit.includes(EU)) return `<div class="centro result ruim levou">${CREME}<span class="av-eu">${medalha(eu().e)}</span><h2>Torta na cara!</h2><p>${g.vit.length > 1 ? 'Ninguém apertou a tempo: torta nos dois!' : g.pr === EU ? `A resposta certa era ${esc(g.certa)}.` : `${esc(nome(g.gan))} acertou primeiro.`}</p></div>`;
-        if (joga) return `<div class="centro result boa">${estouro(ic('certo'), 'verde')}<h2>Você escapou!</h2><b class="ganho">+${fmt(v)}</b><p>A torta foi para ${esc(outro)}.</p></div>`;
-        return espera(g.vit.length > 1 ? 'Torta nos dois!' : `Torta em ${nome(g.vit[0])}!`, v ? `<b class="ganho2">+${fmt(v)}</b><p>Você acertou o palpite!</p>` : g.ap[EU] ? '<p>Seu palpite não deu certo desta vez.</p>' : '', 'torta');
-      }
-      if (g.ph === 'w') return espera('Lá vem a torta…', joga ? '<p>Será na sua cara?</p>' : '<p>Olhe o telão!</p>', 'torta');
-      if (!joga) {
-        const foi = r.ap || g.ap[EU];
-        if (g.ph === 'o' || g.ph === 's') return espera(`${nome(g.pr)} apertou primeiro!`, '<p>Agora é acertar ou levar torta na cara.</p>', 'torta');
-        return `<div class="cartao"><p class="fio"><span>Duelo ${g.i + 1} de ${g.n}</span><span>Vale 200</span></p><h2>${foi ? 'Palpite dado! Olhe o telão.' : 'Quem vai ganhar o duelo?'}</h2><div class="gente2">${[a, b].map(i => `<button data-ap2="${i}" class="${foi === i ? 'on' : ''}" ${foi ? 'disabled' : ''}>${medalha(S().pl.find(p => p.i === i)?.e)}${esc(nome(i))}</button>`).join('')}</div></div>`;
-      }
-      if (g.ph === 'v') return espera('Você está no duelo!', `<p class="faz">Contra ${esc(outro)}</p><p>Quem apertar primeiro responde. Quem perder leva torta na cara!</p>`, 'torta');
-      const titulo = `<h2 class="${g.t.length > 85 ? 'g' : ''}">${esc(g.t)}</h2>`;
-      if (g.ph === 'p' || g.ph === 'b') return `<div class="perg buz">${titulo}<button id="buz" class="pisa redondo ${g.ph === 'b' ? 'vai' : ''}" type="button"><b>${g.ph === 'b' ? (r.bz != null ? 'Apertou!' : 'APERTE!') : 'Espere…'}</b><small>${g.ph === 'b' ? '' : 'Apertar antes da hora trava o botão'}</small></button></div>`;
-      if (g.pr !== EU) return espera(`${outro} foi mais rápido!`, `<p>${g.ph === 's' ? 'E a resposta é…' : 'Torça para a resposta sair errada.'}</p>${g.ph === 's' ? pontinhos : ''}`, 'relogio');
-      const m = r.o ?? g.r;
-      if (m != null) return `<div class="centro travada"><h2>E a resposta é…</h2><div class="op o${m}"><b>${LETRAS[m]}</b><span>${esc(g.o[m])}</span></div>${pontinhos}</div>`;
-      return `<div class="perg"><p class="fio"><span>Você apertou primeiro!</span></p><div class="trilho"><i id="bar"></i></div>${titulo}<div class="ops">${g.o.map((x, i) => `<button class="op o${i}" data-rsp="${i}"><b>${LETRAS[i]}</b><span>${esc(x)}</span></button>`).join('')}</div></div>`;
-    },
-    muda(g, a) {
-      const joga = g.d.includes(EU), novo = g.ph !== a?.ph || g.k !== a?.k;
-      if (!novo) return;
-      if (g.ph === 'v' && joga) vibra([80, 50, 80, 50, 80]);
-      if (g.ph === 'b' && joga) { minha(g.k).abriu = Date.now(); vibra(60); }
-      if (g.ph === 'o' && g.pr === EU) vibra([40, 40, 40]);
-      if (g.ph === 't') { if (g.vit.includes(EU)) vibra([400, 80, 200]); else if (g.gn[EU]) { vibra([60, 40, 60]); estoura(innerWidth / 2, innerHeight * 0.32, 80); } }
-    },
-    depois(g) {
-      toque($('buz'), () => {
-        const r = minha(g.k), h = S().g, t = Date.now();
-        if (h.ph === 'p') { r.cedo = t; vibra(150); const b = $('buz'); b.classList.add('preso'); setTimeout(() => b.classList.remove('preso'), 900); return; }
-        if (h.ph !== 'b' || r.bz != null || t - (r.cedo || 0) < 900) return;
-        r.bz = t - (r.abriu || t); vibra(100); envia({ t: 'bz', id: P.id, k: h.k, ms: r.bz }); pinta();
-      });
-    },
-    clica(g, d) {
-      const r = minha(g.k);
-      if (d.ap2 && !r.ap) { r.ap = d.ap2; vibra(20); envia({ t: 'apt', id: P.id, k: g.k, o: d.ap2 }); pinta(); }
-      if (d.rsp != null && r.o == null) { r.o = +d.rsp; vibra(30); envia({ t: 'rsp', id: P.id, k: g.k, o: r.o }); pinta(); }
-    },
-  };
-
   // ---------- bomba-relógio
   const bomba = {
     foco: g => g.ph === 'j' && g.a === EU,
@@ -267,5 +219,5 @@ export function criaTelasNovas({ P, EU, eu, estado, nome, espera, pontinhos, vib
     fbo: () => bomba.responde(),
     fdi: () => { const t = $('di').value.trim(); if (!t) return $('di').focus(); impostor.dica(t); },
   };
-  return { telas: { corrida, cabo, torta, bomba, impostor }, formularios };
+  return { telas: { corrida, cabo, bomba, impostor }, formularios };
 }

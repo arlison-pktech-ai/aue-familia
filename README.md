@@ -7,7 +7,7 @@ O show de jogos da família: o jogo aparece na TV e cada pessoa responde no pró
 
 O nome (da família ou da festa) é escolhido em Ajustes, no telão; vazio, aparece "Brinde".
 
-Jogos: quiz, corrida dos bichos, torta na cara, bomba-relógio, cabo de guerra, impostor, imagem e ação (mímica em times), bingo,
+Jogos: quiz, corrida dos bichos, bomba-relógio, cabo de guerra, impostor, imagem e ação (mímica em times), bingo,
 desenho, stop, na mosca, quem é?, loteria, pódio e contagem da virada.
 
 ## Como funciona
@@ -47,7 +47,7 @@ trocados por `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`.
 O visual é o de um programa de quiz ao vivo, e cada jogo tem a sua cor de palco:
 
 - `src/estilo.css`: base comum, com as cores (`[data-cor=…]`), botões, carinhas e animações. `src/telao.css` e `src/celular.css` têm o que é de cada tela.
-- `src/telao-novos.js` e `src/celular-novos.js` (com os `.css` de mesmo nome): corrida, torta, bomba, cabo de guerra e impostor. Os pedidos da bomba ficam em `PEDIDOS`, em `src/conteudo.js`.
+- `src/telao-novos.js` e `src/celular-novos.js` (com os `.css` de mesmo nome): corrida, bomba, cabo de guerra e impostor. Os pedidos da bomba ficam em `PEDIDOS`, em `src/conteudo.js`.
 - `src/cena.js`: o palco atrás de tudo (raios de luz, holofotes, ícones flutuando).
 - `src/festa.js`: sons, música de suspense, voz e confete, gerados na hora, e a trilha de fundo. Som, música, volume e voz se ajustam em Ajustes.
 - `public/musica/trilha.mp3`: trilha de fundo original, composta por `scripts/trilha.py` com os instrumentos do FluidR3 (licença MIT). Só o telão baixa. Para usar outra música, troque o arquivo e acerte o começo e a duração da volta em `TRILHA`, em `src/festa.js`.
