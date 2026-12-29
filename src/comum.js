@@ -146,9 +146,14 @@ export const valeStop = (t, letra) => chaveStop(t).length > 1 && (chaveStop(t)[0
 // ---------- jogos de tocar rápido (corrida e cabo de guerra)
 // A conexão gratuita aguenta 100 mensagens por segundo, e cada uma conta de novo para cada aparelho que recebe.
 // Por isso o celular soma os toques e manda só o total: quanto mais gente, mais espaçado.
-export const cadencia = n => Math.max(500, n * 55);
+export const cadencia = n => Math.max(280, n * 55);
 /** Batidas do cabo de guerra, em ms desde a largada: começam calmas e vão acelerando. */
 export const BATIDAS = Array.from({ length: 70 }).reduce((l, _, i) => [...l, l[i] + Math.max(430, 790 - i * 6)], [0]);
+/** De tempos em tempos a batida para e vale tocar sem parar: começo e fim de cada momento, em ms desde a largada. */
+export const FURIA = [[8200, 11200], [19000, 22000], [29500, 34000]];
+export const furia = t => FURIA.some(([a, b]) => t >= a && t < b);
+/** As batidas que valem: nenhuma cai dentro ou na beira de um momento de força total. A cada oito, um nó dourado vale o dobro. */
+export const NOS = BATIDAS.filter(b => !FURIA.some(([a, f]) => b > a - 250 && b < f + 500)).map((b, i) => ({ t: b, ouro: i % 8 === 7 }));
 
 // ---------- horário: o app inteiro segue Manaus (UTC-4, sem horário de verão), seja qual for o fuso do aparelho
 const MANAUS = 4 * 3600e3;
