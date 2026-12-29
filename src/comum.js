@@ -48,13 +48,12 @@ export const estouro = (dentro, c = '') => `<span class="estouro ${c}"><svg view
 
 /** Cor do palco (veja data-cor em estilo.css): cada jogo e cada tema do quiz tem a sua. */
 export const COR = {
-  temas: 'rosa', quiz: 'rosa', bingo: 'azul', desenho: 'laranja', mosca: 'verde', quem: 'lilas', mimica: 'turquesa', stop: 'vermelho', loteria: 'turquesa', corrida: 'verde', torta: 'lilas', bomba: 'laranja', cabo: 'azul', impostor: 'noite', podio: 'amarelo', virada: 'noite',
+  temas: 'rosa', quiz: 'rosa', bingo: 'azul', desenho: 'laranja', mosca: 'verde', quem: 'lilas', mimica: 'turquesa', stop: 'vermelho', loteria: 'turquesa', corrida: 'verde', bomba: 'laranja', cabo: 'azul', impostor: 'noite', podio: 'amarelo', virada: 'noite',
   misturado: 'roxo', familia: 'rosa', natal: 'vermelho', brasil: 'verde', mundo: 'azul', ciencia: 'turquesa', musica: 'lilas', brinde: 'noite', mesa: 'laranja', amazonia: 'verde', pegadinha: 'rosa', tunel: 'azul',
 };
 /** g é o estado do jogo no telão ou o que o celular recebe: os dois têm ph, e e te. */
 export const corDoPalco = (m, g) => {
-  if (g.ph === 'x' || (m === 'torta' && g.ph === 'b')) return 'vermelho';
-  if (m === 'torta' && g.ph === 't') return 'amarelo';
+  if (g.ph === 'x') return 'vermelho';
   if (m !== 'quiz') return m === 'podio' ? 'roxo' : (m === 'mimica' && g.ph !== 'cfg' && ['laranja', 'rosa', 'verde', 'vermelho'][g.t]) || (m === 'stop' && g.ph === 'r' ? 'roxo' : COR[m] || 'roxo');
   return { d: 'amarelo', b: 'vermelho', r: 'roxo' }[g.ph] || COR[(g.ph !== 'c' && g.te) || g.e] || 'roxo';
 };
@@ -147,12 +146,14 @@ export const valeStop = (t, letra) => chaveStop(t).length > 1 && (chaveStop(t)[0
 // ---------- jogos de tocar rápido (corrida e cabo de guerra)
 // A conexão gratuita aguenta 100 mensagens por segundo, e cada uma conta de novo para cada aparelho que recebe.
 // Por isso o celular soma os toques e manda só o total: quanto mais gente, mais espaçado.
-export const cadencia = n => Math.max(500, n * 55);
+export const cadencia = n => Math.max(280, n * 55);
 /** Batidas do cabo de guerra, em ms desde a largada: começam calmas e vão acelerando. */
 export const BATIDAS = Array.from({ length: 70 }).reduce((l, _, i) => [...l, l[i] + Math.max(430, 790 - i * 6)], [0]);
-/** Creme da torta: o mesmo desenho no telão e no celular de quem levou. */
-export const CREME = '<svg class="creme" viewBox="0 0 400 400" aria-hidden="true"><path class="c1" d="M200 18c34-22 66 6 74 30 30-14 66 2 66 38 34 6 50 42 32 72 26 24 22 62-6 78 10 30-4 52-22 58v52c0 20-30 20-30 0v-28c-10 8-22 10-34 8v66c0 22-34 22-34 0v-52c-16 8-34 8-48 0v30c0 20-30 20-30 0v-36c-22 8-42 4-54-10v52c0 22-32 22-32 0v-66c-34 2-56-26-46-58-30-16-34-54-10-78-16-32 0-66 34-70 2-36 36-52 66-38 10-32 42-52 74-28z"/><path class="c2" d="M120 128c20-34 66-42 96-20M286 150c22 20 26 52 8 76M112 236c-14-18-16-42-6-62M176 268c24 14 54 12 74-4"/></svg>';
-export const TORTA = `<span class="tortinha"><i></i>${CREME}<b></b></span>`;
+/** De tempos em tempos a batida para e vale tocar sem parar: começo e fim de cada momento, em ms desde a largada. */
+export const FURIA = [[8200, 11200], [19000, 22000], [29500, 34000]];
+export const furia = t => FURIA.some(([a, b]) => t >= a && t < b);
+/** As batidas que valem: nenhuma cai dentro ou na beira de um momento de força total. A cada oito, um nó dourado vale o dobro. */
+export const NOS = BATIDAS.filter(b => !FURIA.some(([a, f]) => b > a - 250 && b < f + 500)).map((b, i) => ({ t: b, ouro: i % 8 === 7 }));
 
 // ---------- horário: o app inteiro segue Manaus (UTC-4, sem horário de verão), seja qual for o fuso do aparelho
 const MANAUS = 4 * 3600e3;

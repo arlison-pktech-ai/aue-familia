@@ -11,7 +11,7 @@ const NOMES = {
   pirata: 'pirate-captain', astronauta: 'astronaut-helmet',
   // jogos
   quiz: 'brain', bingo: 'marbles', desenho: 'pencil', mimica: 'drama-masks', mosca: 'bullseye', quem: 'three-friends', loteria: 'perspective-dice-six-faces-random', podio: 'podium-winner', virada: 'firework-rocket', stop: 'stop-sign',
-  corrida: 'running-shoe', torta: 'pie-slice', bombinha: 'unlit-bomb', impostor: 'spy', banana: 'banana-peeled', bandeira: 'checkered-flag', caveira: 'skull-crossed-bones', vida: 'hearts', mao: 'button-finger', fala: 'megaphone', olho: 'semi-closed-eye', puxa: 'sprint',
+  corrida: 'running-shoe', bombinha: 'unlit-bomb', impostor: 'spy', banana: 'banana-peeled', bandeira: 'checkered-flag', caveira: 'skull-crossed-bones', vida: 'hearts', mao: 'button-finger', fala: 'megaphone', olho: 'semi-closed-eye', puxa: 'sprint',
   // temas
   misturado: 'card-random', familia: 'family-house', natal: 'pine-tree', brasil: 'brazil-flag', mundo: 'earth-america', ciencia: 'microscope', musica: 'musical-notes', brinde: 'champagne-cork', mesa: 'hot-meal', amazonia: 'frog', pegadinha: 'light-bulb', tunel: 'audio-cassette',
   pata: 'paw-print', acao: 'run', profissao: 'chef-toque', filme: 'clapperboard', objeto: 'umbrella', esporte: 'soccer-ball', comida: 'pizza-slice', lugar: 'treasure-map', personagem: 'cape', festa: 'party-popper',

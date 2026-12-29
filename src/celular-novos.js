@@ -1,86 +1,122 @@
 // Os jogos de movimento, no celular. Tudo que é rápido (toques, tropeços, ritmo) é resolvido aqui mesmo, sem esperar a rede:
 // o telão recebe só a soma, em intervalos que aumentam com o número de pessoas (veja cadencia em comum.js).
-import { $, esc, fmt, poe, ic, medalha, estouro, TIMES, LETRAS, decifra, acertou, valeStop, chaveStop, BATIDAS, CREME } from './comum.js';
+import { $, esc, fmt, poe, ic, medalha, estouro, TIMES, LETRAS, decifra, acertou, valeStop, chaveStop, NOS, furia } from './comum.js';
 import { estoura, festa } from './festa.js';
 import { bate, calmo } from './cena.js';
+import { ESTRELAS, PISTA, RETA, TURBO, anda, corre, corredor, curso, desvia, pula, veloc } from './corrida.js';
+import { pistaCelular } from './corrida-cel.js';
+import { caboCelular } from './cabo-cel.js';
 
 export function criaTelasNovas({ P, EU, eu, estado, nome, espera, pontinhos, vibra, salva, manda, envia, pinta, aviso, fimEm }) {
   const S = estado, resp = {};
   /** Respostas deste momento: somem quando a chave do jogo muda. */
   const minha = k => { if (resp.k !== k) { for (const x in resp) delete resp[x]; resp.k = k; } return resp; };
   const toque = (el, f) => { if (el && !el._t) { el._t = 1; el.addEventListener('pointerdown', e => { e.preventDefault(); f(e); }); el.addEventListener('contextmenu', e => e.preventDefault()); el.addEventListener('click', e => { if (!e.detail) f(e); }); } };
-  const contar = ms => { const s = Math.ceil(ms / 1000); return s > 3 ? '' : String(s); };
 
-  // ---------- corrida: cada toque é um passo
-  const PASSOS = 150;
+  // ---------- corrida: um dedo corre, o outro desvia e pula
   let R = null;
   const corrida = {
-    foco: g => g.ids.includes(EU) && g.ph !== 'f',
+    foco: g => g.ids.includes(EU) && g.ph !== 'f' && !(R?.k === g.k && R.c.fim),
     html(g) {
       if (!g.ids.includes(EU)) return espera('A corrida já começou!', '<p>Torça bastante. Na próxima você entra.</p>', 'corrida');
-      if (g.ph === 'f' || (R?.k === g.k && R.fim)) {
+      if (!this.foco(g)) {
         const l = g.ph === 'f' ? g.ord.indexOf(EU) + 1 : 1 + g.d.filter((d, i) => d >= 1 && g.ids[i] !== EU).length, chegou = g.ph !== 'f' || g.r[EU] != null;
-        return `<div class="centro">${estouro(ic(chegou ? 'bandeira' : 'corrida'))}<h2>${chegou ? 'Você chegou!' : 'Acabou a corrida!'}</h2>${R?.k === g.k && R.fim ? `<p class="faz">${(R.fim / 1000).toFixed(1).replace('.', ',')} segundos</p>` : ''}${g.ph === 'f' ? `<b class="gigante">${l}º</b>` : '<p>Olhe o telão para ver a sua posição.</p>'}</div>`;
+        return `<div class="centro">${estouro(ic(chegou ? 'bandeira' : 'corrida'))}<h2>${chegou ? 'Você chegou!' : 'Acabou a corrida!'}</h2>${R?.k === g.k && R.c.fim > 1 ? `<p class="faz">${(R.c.fim / 1000).toFixed(1).replace('.', ',')} segundos</p>` : ''}${g.ph === 'f' ? `<b class="gigante">${l}º</b>` : '<p>Olhe o telão para ver a sua posição.</p>'}</div>`;
       }
-      return `<div class="correr"><div class="minipista"><span id="eucorro">${medalha(eu().e)}</span>${g.it.map(([d, t]) => `<u style="left:${d * 100}%" class="${t}">${ic(t === 'b' ? 'banana' : 'raio')}</u>`).join('')}<i>${ic('bandeira')}</i></div>
-        <p class="fio"><span id="lugar">Prepare os dedos!</span><b id="pct">0%</b></p>
-        <div class="tablado"><button id="pisa" class="pisa" type="button"><b id="pt">Toque sem parar!</b><small id="ps">Cada toque é um passo</small></button><button id="extra" class="extra-b" type="button" hidden></button></div></div>`;
+      return `<div class="correr"><div class="cenario"><canvas id="pista" aria-label="Sua pista"></canvas><div class="painel"><b id="lugar"></b><div class="minipista"><i id="feito"></i><span id="eucorro">${medalha(eu().e)}</span></div><div id="tanque" class="tanque"></div></div><p id="grito" class="berro"></p></div>
+        <div class="dedos"><button id="esq" type="button" class="leve" aria-label="Esquerda">${ic('seta')}</button><button id="pul" type="button">PULAR</button><button id="dir" type="button" class="leve" aria-label="Direita">${ic('seta')}</button></div>
+        <button id="pisa" class="pisa" type="button"><i id="pique"></i><b>CORRE!</b><small>Toque sem parar</small></button></div>`;
     },
     muda(g, a) { if (g.ph === 'j' && a?.ph === 'l') vibra(80); if (g.ph === 'f' && a?.ph === 'j' && g.ord[0] === EU && g.r[EU] != null) { vibra([100, 50, 100, 50, 300]); festa(); } },
     depois(g) {
       if (!g.ids.includes(EU) || g.ph === 'f') return;
+      const n = g.ids.indexOf(EU);
       if (R?.k !== g.k) {
         // quem recarregou a página no meio volta de onde o telão viu por último
-        const d = g.d[g.ids.indexOf(EU)] || 0;
-        R = { k: g.k, d, ini: g.ph === 'l' ? 0 : Date.now() - g.dec, it: g.it.filter(([x]) => x <= d).length, ev: null, turbo: 0, caiu: 0, ult: 0, env: 0, at: Math.random(), fim: 0, pe: 0, e: null };
-        if (d >= 1) R.fim = 1;
+        const d = g.d[n] || 0, itens = curso(g.sem), c = corredor(itens, d * PISTA);
+        c.f = c.de = n % 3; c.t = g.ph === 'l' ? -Math.max(1, fimEm() - Date.now()) : g.dec;
+        if (d >= 1) c.fim = 1;
+        R = { k: g.k, c, itens, ini: Date.now() - c.t, env: 0, at: Math.random(), riv: new Map(), vi: null };
       }
-      R.g = g; if (g.ph === 'l') R.ini = fimEm();
-      toque($('pisa'), () => this.pisa()); toque($('extra'), () => this.extra());
-      if (!R.anda) { R.anda = 1; const r = R, passo = () => { if (R !== r || S()?.m !== 'corrida' || S().g.k !== r.k || r.fim) { r.anda = 0; return; } this.passo(); requestAnimationFrame(passo); }; requestAnimationFrame(passo); }
-    },
-    pisa() {
-      const t = Date.now(), r = R;
-      if (!r || !r.ini || t < r.ini || r.fim || t < r.caiu || t - r.ult < 55) return;
-      r.ult = t; r.pe ^= 1; vibra(8);
-      if (r.ev?.t === 'b') {
-        if (t - r.ev.em < 280) return;
-        r.caiu = t + 1300; r.ev = null; r.e = ['b', t - r.ini]; vibra([200, 60, 120]); return;
+      if (g.ph === 'l') R.ini = fimEm();
+      if (R.vi !== g) {
+        // os outros aparecem na pista daqui: o telão conta de vez em quando onde estão e a conta segue sozinha até o próximo aviso
+        R.vi = g; const em = Date.now();
+        g.ids.forEach((i, j) => { if (i === EU) return; const p = S().pl.find(q => q.i === i), v = R.riv.get(i); R.riv.set(i, { e: p?.e, n: p?.n || '', d: g.d[j] * PISTA, em, f2: +(g.fx?.[j] ?? 1), z: v?.z ?? g.d[j] * PISTA, f: v?.f ?? j % 3 }); });
       }
-      r.d = Math.min(1, r.d + (r.turbo > t ? 2 : 1) / PASSOS);
-      const b = $('pisa'); if (b && !calmo) b.style.transform = `scale(.985) rotate(${r.pe ? 0.7 : -0.7}deg)`;
-      if (r.d >= 1) { r.fim = t - r.ini; envia({ t: 'cor', id: P.id, k: r.k, d: 1, ms: r.fim, e: r.e }); vibra([60, 40, 60, 40, 200]); estoura(innerWidth / 2, innerHeight * 0.4, 110); pinta(); }
+      // na largada, um vizinho de cada lado
+      R.lado = [0, 1, 2].filter(f => f !== n % 3).map(f => R.riv.get(g.ids.find((i, j) => i !== EU && j % 3 === f))).filter(Boolean);
+      R.g = g;
+      const cv = $('pista');
+      if (!cv) return;
+      if (R.cv !== cv) { R.cena?.fecha(); R.cv = cv; R.cena = pistaCelular(cv, { cena: g.sem % 3, itens: R.itens, e: eu().e, calmo }); this.gestos(cv); R.ui = {}; }
+      toque($('esq'), () => this.lado(-1)); toque($('dir'), () => this.lado(1)); toque($('pul'), () => this.salta()); toque($('pisa'), () => this.pisa());
+      if (!R.anda) { R.anda = 1; const r = R, passo = q => { if (R !== r || S()?.m !== 'corrida' || S().g.k !== r.k || r.c.fim || !r.cv.isConnected) { r.anda = 0; r.cena?.fecha(); r.cv = null; return; } requestAnimationFrame(passo); this.passo(q); }; requestAnimationFrame(passo); }
     },
-    extra() {
-      const t = Date.now(), r = R;
-      if (!r?.ev) return;
-      if (r.ev.t === 'b') { r.d = Math.min(0.995, r.d + 2 / PASSOS); r.e = ['p', t - r.ini]; vibra(30); }
-      // quem está da metade para trás ganha um turbo mais longo
-      else { r.turbo = t + (this.lugar() > r.g.ids.length / 2 ? 3000 : 2200); r.e = ['t', t - r.ini]; vibra([30, 20, 30, 20, 60]); }
-      r.ev = null;
+    // na pista também vale arrastar para os lados ou para cima; um toque solto conta como passo
+    gestos(cv) {
+      let a = null; const area = cv.closest('.correr');
+      area.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+      area.addEventListener('contextmenu', e => e.preventDefault());
+      cv.addEventListener('pointerdown', e => { a = [e.clientX, e.clientY, e.pointerId]; cv.setPointerCapture?.(e.pointerId); });
+      cv.addEventListener('pointermove', e => { if (!a || e.pointerId !== a[2]) return; const x = e.clientX - a[0], y = e.clientY - a[1]; if (Math.hypot(x, y) < 26) return; a = null; if (Math.abs(x) > Math.abs(y)) this.lado(Math.sign(x)); else if (y < 0) this.salta(); });
+      cv.addEventListener('pointerup', () => { if (a) this.pisa(); a = null; });
     },
-    lugar: () => 1 + R.g.d.filter((d, i) => R.g.ids[i] !== EU && d > R.d).length,
-    passo() {
-      const t = Date.now(), r = R, b = $('pisa'), x = $('extra');
-      if (!b) return;
-      const falta = r.ini - t, pronto = r.ini && falta <= 0;
-      if (pronto && !r.ev && r.it < r.g.it.length && r.d >= r.g.it[r.it][0]) { r.ev = { t: r.g.it[r.it][1], em: t }; r.it++; r.lado = Math.floor(Math.random() * 3); vibra(40); }
-      if (r.ev && t - r.ev.em > 1700) r.ev = null;
-      const caiu = t < r.caiu, tb = r.turbo > t, m = !r.ini || falta > 3000 ? 'espera' : falta > 0 ? 'conta' + Math.ceil(falta / 1000) : caiu ? 'caiu' : r.ev ? r.ev.t : tb ? 'turbo' : 'corre';
-      if (r.modo !== m || b.dataset.m === undefined) {
-        r.modo = m; b.dataset.m = m; b.style.transform = '';
-        const T = { espera: ['Prepare os dedos!', 'Cada toque é um passo'], caiu: ['Escorregou!', 'Levantando…'], b: ['Pare! Casca de banana', 'Não toque aqui'], t: ['Toque sem parar!', 'Pegue o raio!'], turbo: ['TURBO!', 'Cada toque vale dois passos'], corre: ['Toque sem parar!', ''] }[m] || [String(Math.ceil(falta / 1000)), ''];
-        poe($('pt'), esc(T[0])); poe($('ps'), esc(T[1])); if (m.startsWith('conta') && !calmo) bate($('pt'), 2);
-        x.hidden = m !== 'b' && m !== 't'; if (!x.hidden) { x.dataset.l = r.lado; x.className = `extra-b ${m}`; poe(x, m === 'b' ? 'PULAR!' : `${ic('raio')} TURBO!`); }
+    tecla(e) {
+      if (!R?.anda || e.target.closest?.('input')) return;
+      const f = { ArrowLeft: () => this.lado(-1), ArrowRight: () => this.lado(1), ArrowUp: () => this.salta(), ' ': () => this.pisa() }[e.key];
+      if (f && !e.repeat) { e.preventDefault(); f(); }
+    },
+    lado(l) { if (R && !R.c.fim && desvia(R.c, l)) vibra(6); },
+    salta() { if (R && !R.c.fim && pula(R.c)) vibra(12); },
+    pisa() { if (!R || R.c.fim || !corre(R.c)) return; vibra(6); const b = $('pisa'); if (b && !calmo) b.style.transform = `scale(${R.pe ? 0.985 : 0.97}) rotate(${(R.pe ^= 1) ? 0.6 : -0.6}deg)`; },
+    grita(t, ms = 900) { const el = $('grito'); if (!el) return; el.textContent = t; if (!calmo) bate(el, 1.9); clearTimeout(this.cala); this.cala = setTimeout(() => { if (el.textContent === t) el.textContent = ''; }, ms); },
+    aconteceu(q, o) {
+      const r = R; r.cena.efeito(q, o, r.c);
+      if (q === 'caiu') { vibra([200, 60, 120]); this.grita('Opa!'); }
+      if (q === 'turbo') { vibra([30, 20, 30, 20, 60]); this.grita('TURBO!', 1400); }
+      if (q === 'estrela') vibra(5);
+      if (q === 'quebrou') vibra([40, 20, 40]);
+      if (q === 'fim') {
+        envia({ t: 'cor', id: P.id, k: r.k, d: 1, f: r.c.f, ms: r.c.fim, e: this.eventos(1e5) });
+        vibra([60, 40, 60, 40, 200]); estoura(innerWidth / 2, innerHeight * 0.4, 110); setTimeout(pinta, 350);
       }
-      if (!pronto) return;
-      if (t - (r.ui || 0) > 90) { r.ui = t; $('eucorro').style.transform = `translateX(${(r.d * 100).toFixed(1)}cqw)`; $('pct').textContent = `${Math.floor(r.d * 100)}%`; $('lugar').textContent = r.g.ph === 'j' && r.g.dec > 2500 ? `Você está em ${this.lugar()}º` : 'Corra!'; }
+    },
+    /** O que aconteceu há pouco vai de novo na mensagem seguinte: se uma se perder, o telão não perde o pulo. */
+    eventos(ms) { const c = R.c; c.ev = c.ev.filter(([, t]) => t > c.t - ms); return c.ev.filter(([, t]) => t > 0); },
+    lugar() { const z = R.c.z; let l = 1; for (const v of R.riv.values()) if (v.z > z) l++; return l; },
+    passo(q) {
+      const r = R, c = r.c, agora = Date.now(), alvo = agora - r.ini, ui = r.ui;
+      const v = veloc(c.z);
+      let lider = c.z;
+      for (const p of r.riv.values()) { const alvo2 = p.d <= 0 && alvo < 0 ? 0 : Math.min(PISTA + 5, p.d + (alvo > 0 && p.d < PISTA ? (Math.min(3200, agora - p.em) / 1000) * v : 0)); p.z += (alvo2 - p.z) * 0.08; p.f += (p.f2 - p.f) * 0.1; if (p.z > lider) lider = p.z; }
+      // quem está para trás ganha um empurrãozinho, até 10%
+      c.ajuda = Math.min(0.1, Math.max(0, (lider - c.z - 6) / 700));
+      const dt = alvo - c.t;
+      if (dt > 500) c.t = alvo; else if (dt > 0) anda(c, dt, (e, o) => this.aconteceu(e, o)); else c.t = alvo;
+      if (!r.cv) return;
+      r.cena.pinta(c, q, alvo < 0 ? r.lado : [...r.riv.values()]);
+      const s = Math.ceil(-alvo / 1000);
+      if (alvo < 0 && s <= 3 && ui.s !== s) { ui.s = s; this.grita(String(s), 950); }
+      if (alvo >= 0 && !ui.foi) { ui.foi = 1; this.grita('CORRE!', 900); }
+      if (c.z > PISTA - RETA && !ui.reta) { ui.reta = 1; vibra([50, 30, 50]); this.grita('Reta final! Toque!', 1500); }
+      if (agora - (ui.em || 0) > 80) {
+        ui.em = agora; const l = this.lugar(), tq = c.t - c.turbo < TURBO ? 'turbo' : c.es;
+        if (ui.l !== l && alvo > 1200) { ui.l = l; $('lugar').innerHTML = `${l}<small>º</small>`; if (alvo > 1500 && !calmo) bate($('lugar'), 1.5); }
+        const k = `translateX(${((c.z / PISTA) * 100).toFixed(1)}cqw)`; $('eucorro').style.transform = k; $('feito').style.transform = `scaleX(${(c.z / PISTA).toFixed(3)})`;
+        if (ui.tq !== tq) { ui.tq = tq; poe($('tanque'), tq === 'turbo' ? `<b>${ic('raio')} TURBO</b>` : Array.from({ length: ESTRELAS }, (_, i) => `<i class="${i < tq ? 'on' : ''}">${ic('estrela')}</i>`).join('')); }
+        const b = $('pisa'), n = c.pique > 0.8 ? 3 : c.pique > 0.5 ? 2 : c.pique > 0.2 ? 1 : 0; $('pique').style.transform = `scaleX(${c.pique.toFixed(3)})`; if (ui.n !== n) { ui.n = n; b.dataset.n = n; }
+      }
       // cada celular começa a contar de um ponto sorteado, para os envios não chegarem todos juntos
-      if (t - Math.max(r.env, r.ini - r.at * r.g.ca) >= r.g.ca) { r.env = t; manda({ t: 'cor', id: P.id, k: r.k, d: +r.d.toFixed(4), ms: t - r.ini, e: r.e || undefined }); }
+      if (alvo > 0 && !c.fim && agora - Math.max(r.env, r.ini - r.at * r.g.ca) >= r.g.ca) { r.env = agora; manda({ t: 'cor', id: P.id, k: r.k, d: +(c.z / PISTA).toFixed(4), f: c.f, ms: Math.round(c.t), e: this.eventos(Math.max(1500, r.g.ca * 2.6)) }); }
     },
   };
+  addEventListener('keydown', e => corrida.tecla(e));
 
-  // ---------- cabo de guerra: vale tocar junto com a batida
+  // o botão afunda sem piscar, porque aqui se toca muitas vezes por segundo
+  const aperta = p => { if (!calmo) p.animate?.([{ transform: 'scale(.96)' }, { transform: 'none' }], { duration: 130 }); };
+
+  // ---------- cabo de guerra: puxe quando o nó chegar nas luvas
   let C = null;
   const cabo = {
     foco(g) { return this.time(g) >= 0 && (g.ph === 'l' || g.ph === 'j'); },
@@ -89,100 +125,72 @@ export function criaTelasNovas({ P, EU, eu, estado, nome, espera, pontinhos, vib
       const m = this.time(g), T = `Time ${TIMES[m]}`;
       if (m < 0) return espera('O jogo já começou!', '<p>Você entra na próxima rodada.</p>', 'cabo');
       const pl = `<div class="faixa">${g.times.map((t, i) => `<div class="t${i} ${i === m ? 'vez' : ''}"><span>${TIMES[i]}</span><b>${t.pt}</b></div>`).join('')}</div>`;
-      if (g.ph === 'cfg') return `<div class="centro"><h2>Você está no ${T}</h2><div class="colegas t${m}">${g.times[m].g.map(i => `<p>${esc(nome(i))}</p>`).join('')}</div><p>Toque no ritmo do tambor. O jogo já vai começar.</p></div>`;
-      if (g.ph === 'r') return espera(g.gan < 0 ? 'Empate!' : g.gan === m ? 'Seu time venceu a rodada!' : 'Caíram na lama!', pl, g.gan === m ? 'trofeu' : 'cabo');
-      return `<div class="puxar t${m}x"><p class="fio"><span>${T}</span><span id="ganha"></span></p><button id="puxa" class="pisa redondo" type="button"><i id="aro"></i><b id="pq">Espere…</b><small>Toque junto com a batida</small></button><div class="trilho"><i id="forca" style="transform:scaleX(0)"></i></div></div>`;
+      if (g.ph === 'cfg') return `<div class="centro"><h2>Você está no ${T}</h2><div class="colegas t${m}">${g.times[m].g.map(i => `<p>${esc(nome(i))}</p>`).join('')}</div><p>Toque quando o nó da corda chegar nas suas luvas. O jogo já vai começar.</p></div>`;
+      if (g.ph === 'r') return espera(g.gan < 0 ? 'Empate!' : g.gan === m ? 'Seu time venceu a rodada!' : 'Vocês caíram na lama!', pl, g.gan === m ? 'trofeu' : 'cabo');
+      return `<div class="correr puxar t${m}x" data-k="${g.k}"><div class="cenario"><canvas id="cordao" aria-label="A corda"></canvas><div class="painel2"><span>${T}</span><div class="pende"><b id="pino"></b></div></div><p id="grito" class="berro"></p></div>
+        <button id="puxa" class="pisa" type="button"><i id="pique"></i><b id="pq">PUXA!</b><small id="ps">Toque quando o nó chegar</small></button></div>`;
     },
     muda(g, a) { if (g.ph === 'j' && a?.ph === 'l') vibra(80); if (g.ph === 'r' && a?.ph === 'j') { const v = g.gan === this.time(g); vibra(v ? [80, 40, 80, 40, 200] : 350); if (v) estoura(innerWidth / 2, innerHeight * 0.35, 110); } },
     depois(g) {
-      if ((g.ph !== 'l' && g.ph !== 'j') || this.time(g) < 0) return;
-      if (C?.k !== g.k) C = { k: g.k, ini: g.ph === 'l' ? 0 : Date.now() - g.dec, f: g.ph === 'l' ? 0 : -1, bat: -1, env: 0, at: Math.random(), desvio: 0, forca: 0, som: -1 };
+      const m = this.time(g);
+      if ((g.ph !== 'l' && g.ph !== 'j') || m < 0) return;
+      if (C?.k !== g.k) C = { k: g.k, ini: g.ph === 'l' ? 0 : Date.now() - g.dec, f: g.ph === 'l' ? 0 : -1, bat: -1, env: 0, at: Math.random(), desvio: 0, forca: 0, seq: 0, feitos: new Set(), toque: 0, q: 0, ui: {} };
       // voltou no meio da rodada: soma a partir de um valor maior que o último que o telão viu
       if (C.f < 0) C.f = (P.cabo?.k === g.k && P.cabo.f) || 0;
       if (g.ph === 'l') C.ini = fimEm();
-      C.g = g; toque($('puxa'), () => this.puxa());
-      if (g.ph === 'j') { const m = this.time(g), v = (m ? 1 : -1) * g.x; poe($('ganha'), v > 0.06 ? 'Vocês estão na frente!' : v < -0.06 ? 'Puxem mais forte!' : 'Empatado!'); }
-      if (!C.anda) { C.anda = 1; const c = C, passo = () => { if (C !== c || S()?.m !== 'cabo' || S().g.k !== c.k || S().g.ph === 'r') { c.anda = 0; return; } this.passo(); requestAnimationFrame(passo); }; requestAnimationFrame(passo); }
+      C.g = g; C.lado = m ? 1 : -1;
+      const cv = $('cordao');
+      if (C.cv !== cv) {
+        C.cena?.fecha(); C.cv = cv; C.ui = {};
+        C.cena = caboCelular(cv, { cena: g.cen, e: eu().e, calmo, rivais: g.times[1 - m].g.map(i => ({ e: S().pl.find(p => p.i === i)?.e })) });
+        const area = cv.closest('.correr'); area.addEventListener('touchstart', e => e.preventDefault(), { passive: false }); area.addEventListener('contextmenu', e => e.preventDefault());
+      }
+      // vale tocar no botão ou em qualquer lugar da corda
+      toque($('puxa'), () => this.puxa()); toque(cv, () => this.puxa());
+      if (!C.anda) { C.anda = 1; const c = C, passo = q => { if (C !== c || S()?.m !== 'cabo' || S().g.k !== c.k || S().g.ph === 'r' || !c.cv.isConnected) { c.anda = 0; c.cena?.fecha(); c.cv = null; return; } requestAnimationFrame(passo); this.passo(q); }; requestAnimationFrame(passo); }
     },
     puxa() {
-      const c = C, t = Date.now() - (c?.ini || 1e15);
-      if (t < -250) return;
-      let i = 0; while (i < BATIDAS.length - 1 && Math.abs(BATIDAS[i + 1] + c.desvio - t) < Math.abs(BATIDAS[i] + c.desvio - t)) i++;
-      const erro = t - BATIDAS[i] - c.desvio, d = Math.abs(erro);
-      let q = d < 95 ? 1 : d < 160 ? 0.7 : d < 230 ? 0.35 : 0;
-      // apertar sem parar não ajuda: o segundo toque na mesma batida desconta
-      if (i === c.bat) q = -Math.min(0.35, c.qb || 0);
-      c.qb = i === c.bat ? 0 : q; c.bat = i;
-      // aprende o atraso de cada pessoa em relação ao som da TV
-      if (d < 260) c.desvio = Math.max(-240, Math.min(240, c.desvio + erro * 0.16));
-      if (q > 0) c.f += q; else if (q < 0) c.f = Math.max(0, c.f + q);
-      c.forca = Math.max(0, Math.min(1, c.forca + (q > 0 ? q * 0.2 : -0.15)));
-      P.cabo = { k: c.k, f: c.f };
-      const b = $('pq'); if (b) { b.textContent = q >= 1 ? 'Perfeito!' : q >= 0.7 ? 'Boa!' : q > 0 ? 'Quase!' : q < 0 ? 'Uma vez só!' : 'Fora do ritmo'; if (!calmo) bate(b, 1.4); $('puxa').dataset.q = q >= 0.7 ? 'bom' : q > 0 ? 'meio' : 'ruim'; }
-      vibra(q >= 0.7 ? 25 : 8);
+      const c = C, agora = Date.now(), t = agora - (c?.ini || 1e15);
+      if (!c?.cena || t < -250 || agora - c.toque < 60) return;
+      let q, ouro = false, diz;
+      if (furia(t)) { q = 1; c.f += 0.22; c.seq = 0; c.forca = Math.min(1, c.forca + 0.13); diz = 'PUXA!'; }
+      else {
+        let i = 0; while (i < NOS.length - 1 && Math.abs(NOS[i + 1].t + c.desvio - t) < Math.abs(NOS[i].t + c.desvio - t)) i++;
+        const erro = t - NOS[i].t - c.desvio, d = Math.abs(erro); ouro = NOS[i].ouro;
+        q = d < 95 ? 1 : d < 160 ? 0.7 : d < 230 ? 0.35 : 0;
+        // apertar sem parar não ajuda: o segundo toque no mesmo nó desconta
+        const outra = i === c.bat; if (outra) q = -Math.min(0.35, c.qb || 0);
+        c.qb = outra ? 0 : q; c.bat = i;
+        // aprende o atraso de cada pessoa
+        if (d < 260) c.desvio = Math.max(-200, Math.min(200, c.desvio + erro * 0.14));
+        if (q > 0) c.feitos.add(i);
+        c.seq = q >= 0.7 ? c.seq + 1 : 0;
+        diz = q >= 1 ? (ouro ? 'DOBRO!' : 'Perfeito!') : q >= 0.7 ? 'Boa!' : q > 0 ? 'Quase!' : q < 0 ? 'Uma vez só!' : erro < 0 && d < 500 ? 'Cedo!' : 'Fora do ritmo';
+        const vale = q * (ouro && q > 0 ? 2 : 1) * (c.seq > 4 ? 1.2 : 1); c.f = Math.max(0, c.f + vale);
+        c.forca = Math.max(0, Math.min(1, c.forca + (q > 0 ? q * 0.2 : -0.15)));
+      }
+      c.toque = agora; c.q = q; P.cabo = { k: c.k, f: c.f };
+      c.cena.efeito(q, ouro && q > 0);
+      const b = $('pq'); if (b && b.textContent !== diz) b.textContent = diz;
+      const p = $('puxa'); if (p) { p.dataset.q = q >= 0.7 ? 'bom' : q > 0 ? 'meio' : 'ruim'; aperta(p); }
+      vibra(ouro && q > 0 ? [40, 20, 40] : q >= 0.7 ? 25 : 8);
     },
-    passo() {
-      const c = C, a = $('aro'), t = Date.now() - c.ini;
-      if (!a || !c.ini) return;
-      const p = $('pq');
-      if (t < -900) { const s = contar(-t); if (s && p.textContent !== s) { p.textContent = s; p.className = 'num'; bate(p, 1.8); } a.style.transform = 'scale(1.9)'; a.style.opacity = 0; return; }
-      let i = 0; while (i < BATIDAS.length - 1 && BATIDAS[i] < t) i++;
-      const antes = BATIDAS[i - 1] ?? -800, f = Math.max(0, Math.min(1, (t - antes) / (BATIDAS[i] - antes)));
-      // o aro fecha no botão exatamente na batida
-      a.style.transform = `scale(${(1.9 - 0.9 * f).toFixed(3)})`; a.style.opacity = 0.25 + f * 0.75;
-      if (i !== c.som) { c.som = i; if (t > 0) { p.className = ''; if (p.textContent.length < 2 || p.textContent === 'Espere…') p.textContent = 'Agora!'; if (!calmo) bate($('puxa'), 1.05); } }
-      $('forca').style.transform = `scaleX(${c.forca})`;
-      if (t > 0 && Date.now() - Math.max(c.env, c.ini - c.at * c.g.ca) >= c.g.ca && c.f !== c.ef) { c.env = Date.now(); c.ef = c.f; salva(); manda({ t: 'cab', id: P.id, k: c.k, f: +c.f.toFixed(2) }); }
+    grita(t, ms) { corrida.grita(t, ms); },
+    passo(q) {
+      const c = C, agora = Date.now(), t = agora - (c.ini || agora + 4000), ui = c.ui;
+      if (!c.cv) return;
+      const fur = furia(t); c.forca = Math.max(0, c.forca - 0.0012);
+      const i0 = NOS.findIndex(n => n.t > t - 160);
+      c.cena.pinta(q, { t, pos: (c.g.ph === 'j' ? c.g.x : 0) * c.lado, nos: t < -1500 || i0 < 0 ? [] : NOS.slice(i0, i0 + 6).filter((n, j) => !c.feitos.has(i0 + j)), toque: agora - c.toque, q: c.q, furia: fur, sorte: c.seq });
+      const s = Math.ceil(-t / 1000);
+      if (t < 0 && s <= 3 && ui.s !== s) { ui.s = s; this.grita(String(s), 950); }
+      if (t >= 0 && !ui.foi) { ui.foi = 1; this.grita('PUXA!', 800); }
+      if (ui.fur !== fur) { ui.fur = fur; const p = $('puxa'); p.classList.toggle('furia', fur); $('pq').textContent = 'PUXA!'; poe($('ps'), fur ? 'Toque sem parar!' : 'Toque quando o nó chegar'); if (fur) { this.grita('FORÇA TOTAL!', 2600); vibra([60, 40, 60]); } }
+      if (agora - (ui.em || 0) > 90) { ui.em = agora; $('pique').style.transform = `scaleX(${c.forca.toFixed(3)})`; $('pino').style.left = `${50 + Math.max(-1, Math.min(1, c.g.x * c.lado)) * 46}%`; }
+      if (t > 0 && agora - Math.max(c.env, c.ini - c.at * c.g.ca) >= c.g.ca && c.f !== c.ef) { c.env = agora; c.ef = c.f; salva(); manda({ t: 'cab', id: P.id, k: c.k, f: +c.f.toFixed(2) }); }
     },
   };
-
-  // ---------- torta na cara
-  const torta = {
-    foco: g => g.d.includes(EU) && 'pbo'.includes(g.ph),
-    html(g) {
-      const r = minha(g.k), joga = g.d.includes(EU), outro = nome(g.d.find(i => i !== EU)), [a, b] = g.d;
-      if (g.ph === 't') {
-        const v = g.gn[EU] || 0;
-        if (g.vit.includes(EU)) return `<div class="centro result ruim levou">${CREME}<span class="av-eu">${medalha(eu().e)}</span><h2>Torta na cara!</h2><p>${g.vit.length > 1 ? 'Ninguém apertou a tempo: torta nos dois!' : g.pr === EU ? `A resposta certa era ${esc(g.certa)}.` : `${esc(nome(g.gan))} acertou primeiro.`}</p></div>`;
-        if (joga) return `<div class="centro result boa">${estouro(ic('certo'), 'verde')}<h2>Você escapou!</h2><b class="ganho">+${fmt(v)}</b><p>A torta foi para ${esc(outro)}.</p></div>`;
-        return espera(g.vit.length > 1 ? 'Torta nos dois!' : `Torta em ${nome(g.vit[0])}!`, v ? `<b class="ganho2">+${fmt(v)}</b><p>Você acertou o palpite!</p>` : g.ap[EU] ? '<p>Seu palpite não deu certo desta vez.</p>' : '', 'torta');
-      }
-      if (g.ph === 'w') return espera('Lá vem a torta…', joga ? '<p>Será na sua cara?</p>' : '<p>Olhe o telão!</p>', 'torta');
-      if (!joga) {
-        const foi = r.ap || g.ap[EU];
-        if (g.ph === 'o' || g.ph === 's') return espera(`${nome(g.pr)} apertou primeiro!`, '<p>Agora é acertar ou levar torta na cara.</p>', 'torta');
-        return `<div class="cartao"><p class="fio"><span>Duelo ${g.i + 1} de ${g.n}</span><span>Vale 200</span></p><h2>${foi ? 'Palpite dado! Olhe o telão.' : 'Quem vai ganhar o duelo?'}</h2><div class="gente2">${[a, b].map(i => `<button data-ap2="${i}" class="${foi === i ? 'on' : ''}" ${foi ? 'disabled' : ''}>${medalha(S().pl.find(p => p.i === i)?.e)}${esc(nome(i))}</button>`).join('')}</div></div>`;
-      }
-      if (g.ph === 'v') return espera('Você está no duelo!', `<p class="faz">Contra ${esc(outro)}</p><p>Quem apertar primeiro responde. Quem perder leva torta na cara!</p>`, 'torta');
-      const titulo = `<h2 class="${g.t.length > 85 ? 'g' : ''}">${esc(g.t)}</h2>`;
-      if (g.ph === 'p' || g.ph === 'b') return `<div class="perg buz">${titulo}<button id="buz" class="pisa redondo ${g.ph === 'b' ? 'vai' : ''}" type="button"><b>${g.ph === 'b' ? (r.bz != null ? 'Apertou!' : 'APERTE!') : 'Espere…'}</b><small>${g.ph === 'b' ? '' : 'Apertar antes da hora trava o botão'}</small></button></div>`;
-      if (g.pr !== EU) return espera(`${outro} foi mais rápido!`, `<p>${g.ph === 's' ? 'E a resposta é…' : 'Torça para a resposta sair errada.'}</p>${g.ph === 's' ? pontinhos : ''}`, 'relogio');
-      const m = r.o ?? g.r;
-      if (m != null) return `<div class="centro travada"><h2>E a resposta é…</h2><div class="op o${m}"><b>${LETRAS[m]}</b><span>${esc(g.o[m])}</span></div>${pontinhos}</div>`;
-      return `<div class="perg"><p class="fio"><span>Você apertou primeiro!</span></p><div class="trilho"><i id="bar"></i></div>${titulo}<div class="ops">${g.o.map((x, i) => `<button class="op o${i}" data-rsp="${i}"><b>${LETRAS[i]}</b><span>${esc(x)}</span></button>`).join('')}</div></div>`;
-    },
-    muda(g, a) {
-      const joga = g.d.includes(EU), novo = g.ph !== a?.ph || g.k !== a?.k;
-      if (!novo) return;
-      if (g.ph === 'v' && joga) vibra([80, 50, 80, 50, 80]);
-      if (g.ph === 'b' && joga) { minha(g.k).abriu = Date.now(); vibra(60); }
-      if (g.ph === 'o' && g.pr === EU) vibra([40, 40, 40]);
-      if (g.ph === 't') { if (g.vit.includes(EU)) vibra([400, 80, 200]); else if (g.gn[EU]) { vibra([60, 40, 60]); estoura(innerWidth / 2, innerHeight * 0.32, 80); } }
-    },
-    depois(g) {
-      toque($('buz'), () => {
-        const r = minha(g.k), h = S().g, t = Date.now();
-        if (h.ph === 'p') { r.cedo = t; vibra(150); const b = $('buz'); b.classList.add('preso'); setTimeout(() => b.classList.remove('preso'), 900); return; }
-        if (h.ph !== 'b' || r.bz != null || t - (r.cedo || 0) < 900) return;
-        r.bz = t - (r.abriu || t); vibra(100); envia({ t: 'bz', id: P.id, k: h.k, ms: r.bz }); pinta();
-      });
-    },
-    clica(g, d) {
-      const r = minha(g.k);
-      if (d.ap2 && !r.ap) { r.ap = d.ap2; vibra(20); envia({ t: 'apt', id: P.id, k: g.k, o: d.ap2 }); pinta(); }
-      if (d.rsp != null && r.o == null) { r.o = +d.rsp; vibra(30); envia({ t: 'rsp', id: P.id, k: g.k, o: r.o }); pinta(); }
-    },
-  };
+  addEventListener('keydown', e => { if (e.key === ' ' && C?.cv && S()?.m === 'cabo' && !e.repeat) { e.preventDefault(); cabo.puxa(); } });
 
   // ---------- bomba-relógio
   const bomba = {
@@ -267,5 +275,5 @@ export function criaTelasNovas({ P, EU, eu, estado, nome, espera, pontinhos, vib
     fbo: () => bomba.responde(),
     fdi: () => { const t = $('di').value.trim(); if (!t) return $('di').focus(); impostor.dica(t); },
   };
-  return { telas: { corrida, cabo, torta, bomba, impostor }, formularios };
+  return { telas: { corrida, cabo, bomba, impostor }, formularios };
 }

@@ -46,7 +46,7 @@ const inedito = (chave, total, n = 1, origem = i => [chave, i]) => {
   if (l.length < n) { for (const [, c] of todos) delete H.usadas[c]; l = todos; }
   return embaralha(l).slice(0, n).map(([i, c, k]) => { (H.usadas[c] ||= []).push(k); return i; });
 };
-/** Cada pergunta fica marcada na lista do próprio tema: a que saiu num tema não volta no Tudo misturado nem na torta. */
+/** Cada pergunta fica marcada na lista do próprio tema: a que saiu num tema não volta no Tudo misturado. */
 const ORIGEM = new Map(TEMAS.flatMap(t => [...t.q.map((q, i) => [q, ['q' + t.nome, i]]), ...t.v.map((v, i) => [v, ['v' + t.nome, i]])]));
 const ineditas = (chave, l, n) => inedito(chave, l.length, n, i => ORIGEM.get(l[i]) || [chave, i]).map(i => l[i]);
 // até dezembro de 2026, o Tudo misturado marcava numa lista só, com 10 perguntas e 6 frases por tema
@@ -139,7 +139,7 @@ const lugares = l => {
   return o.slice(0, 30).map(x => ({ ...x, pos: 1 + o.filter(y => y.k > x.k).length }));
 };
 const dePontos = tot => Object.entries(tot).filter(([i, v]) => v > 0 && acha(i)).map(([i, v]) => ({ i, k: v, v: `${fmt(v)} pontos` }));
-const NOMES = { quiz: 'do quiz', bingo: 'do bingo', desenho: 'do desenho', loteria: 'da loteria', quem: 'do Quem é?', mosca: 'do Na mosca', mimica: 'do Imagem e ação', stop: 'do Stop', corrida: 'da Corrida dos bichos', torta: 'do Torta na cara', bomba: 'da Bomba-relógio', cabo: 'do Cabo de guerra', impostor: 'do Impostor' };
+const NOMES = { quiz: 'do quiz', bingo: 'do bingo', desenho: 'do desenho', loteria: 'da loteria', quem: 'do Quem é?', mosca: 'do Na mosca', mimica: 'do Imagem e ação', stop: 'do Stop', corrida: 'da Corrida dos bichos', bomba: 'da Bomba-relógio', cabo: 'do Cabo de guerra', impostor: 'do Impostor' };
 const resultado = G => (NOMES[G.m] ? (jogos[G.m].final ? jogos[G.m].final(G) : dePontos(H.prova)) : []);
 const abrePodio = G => { H.G = { m: 'podio', de: G.m, tit: `Pódio ${NOMES[G.m]}${G.m === 'quiz' ? ` ${G.tema}` : ''}`, l: lugares(resultado(G)), t0: Date.now(), feito: 0 }; };
 const volta = G => (resultado(G).length ? { id: 'sair', l: 'Encerrar e ver o pódio', i: 'podio' } : { id: 'sair', l: 'Voltar aos jogos' });
@@ -507,7 +507,10 @@ const jogos = {
   // Imagem e ação: uma equipe por vez; a palavra vai cifrada e só aparece no celular de quem está na vez
   mimica: {
     novo() {
-      H.mim ??= { temas: BARALHOS.map((_, i) => i), des: false, times: 2, rod: 3, seg: 60 };
+      H.mim ??= { temas: BARALHOS.map((_, i) => i), n: BARALHOS.length, des: false, times: 2, rod: 3, seg: 60 };
+      // baralhos que chegaram depois da última visita entram já escolhidos
+      for (let i = H.mim.n ?? 10; i < BARALHOS.length; i++) H.mim.temas.push(i);
+      H.mim.n = BARALHOS.length;
       H.mim.times = Math.min(H.mim.times, this.maxTimes());
       const G = { m: 'mimica', k: novoId().slice(0, 8), ph: 'cfg', times: [], end: 0 };
       this.divide(G);
@@ -763,7 +766,9 @@ const jogos = {
   },
 };
 
-Object.assign(jogos, criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publica, fase, resta, inedito, ineditas, TEMA_DE, abrePodio, volta, avisa, anel, cartaz }));
+Object.assign(jogos, criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publica, fase, resta, inedito, abrePodio, volta, avisa, anel, cartaz }));
+// uma partida guardada por uma versão antiga do app, de um jogo que saiu ou mudou, não tem como continuar
+if (H.G && (!jogos[H.G.m] || (H.G.m === 'corrida' && !H.G.sem))) H.G = null;
 
 let tracos = [], tela = null, robo = 0;
 function ligaTela() {
@@ -778,7 +783,7 @@ const ARVORE = [['#16833b', [[0.5, 0.1], [0.3, 0.38], [0.7, 0.38], [0.5, 0.1]]],
 // ---------- menu e ações: a mesma lista vira botão no telão e no celular que tem o controle
 // o último campo é o tamanho do cartão na abertura: gd ocupa quatro casas, lg ocupa duas
 const MENU = [
-  ['temas', 'quiz', 'Quiz', 'Perguntas rápidas e aposta no final', 1, 'gd'], ['corrida', 'corrida', 'Corrida', 'Toque e dispare', 1], ['torta', 'torta', 'Torta na cara', 'Duelo de dois', 2], ['bomba', 'bombinha', 'Bomba-relógio', 'Responda e passe', 2],
+  ['temas', 'quiz', 'Quiz', 'Perguntas rápidas e aposta no final', 1, 'gd'], ['corrida', 'corrida', 'Corrida dos bichos', 'Desvie, pule e chegue primeiro', 1, 'lg'], ['bomba', 'bombinha', 'Bomba-relógio', 'Responda e passe', 2],
   ['cabo', 'cabo', 'Cabo de guerra', 'No ritmo', 2], ['impostor', 'impostor', 'Impostor', 'Quem não sabe?', 3], ['mimica', 'mimica', 'Imagem e ação', 'Em times', 4],
   ['bingo', 'bingo', 'Bingo', 'Cartela no celular', 1], ['desenho', 'desenho', 'Desenho', 'Adivinhe', 2], ['stop', 'stop', 'Stop', 'Uma letra só', 2],
   ['mosca', 'mosca', 'Na mosca', 'O mais perto', 1], ['quem', 'quem', 'Quem é?', 'Vote em alguém', 2], ['loteria', 'loteria', 'Loteria', '6 números', 1], ['podio', 'podio', 'Pódio geral', 'A soma de todos os jogos', 1, 'lg'], ['virada', 'virada', 'Virada', 'Contagem até meia-noite', 0, 'lg'],
@@ -857,7 +862,7 @@ const turma = () => {
   el.firstChild.textContent = `${f.length}/${H.pl.length}`;
   for (const p of l) el.querySelector(`[data-p="${p.p}"] .av`)?.classList.toggle('foi', f.includes(p.p));
 };
-const ENFEITES = { quiz: G => ['?', G.ph === 'c' || !G.qs[G.i].te ? G.e : G.qs[G.i].te, '?'], podio: () => ['estrela', 'trofeu', 'coroa'], virada: () => ['estrela', 'brilho', 'brinde'], bingo: () => ['bingo', 'estrela'], loteria: () => ['aposta', 'loteria'], mimica: () => ['mimica', 'desenho'], stop: () => ['stop', 'relogio'], mosca: () => ['mosca', '?'], quem: () => ['quem', '?'], desenho: () => ['desenho', '?'], corrida: () => ['corrida', 'raio', 'banana'], torta: () => ['torta', '?'], bomba: () => ['bombinha', 'relogio'], cabo: () => ['cabo', 'bandeira'], impostor: () => ['impostor', 'olho', '?'] };
+const ENFEITES = { quiz: G => ['?', G.ph === 'c' || !G.qs[G.i].te ? G.e : G.qs[G.i].te, '?'], podio: () => ['estrela', 'trofeu', 'coroa'], virada: () => ['estrela', 'brilho', 'brinde'], bingo: () => ['bingo', 'estrela'], loteria: () => ['aposta', 'loteria'], mimica: () => ['mimica', 'desenho'], stop: () => ['stop', 'relogio'], mosca: () => ['mosca', '?'], quem: () => ['quem', '?'], desenho: () => ['desenho', '?'], corrida: () => ['corrida', 'raio', 'banana'], bomba: () => ['bombinha', 'relogio'], cabo: () => ['cabo', 'bandeira'], impostor: () => ['impostor', 'olho', '?'] };
 /** Rede de segurança: pergunta comprida diminui até caber no letreiro, e se o resto não couber (muita gente, muitos botões) o palco inteiro encolhe. */
 const naoCabe = p => {
   const q = p.firstElementChild, px = parseFloat;

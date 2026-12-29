@@ -7,7 +7,7 @@ O show de jogos da família: o jogo aparece na TV e cada pessoa responde no pró
 
 O nome (da família ou da festa) é escolhido em Ajustes, no telão; vazio, aparece "Brinde".
 
-Jogos: quiz, corrida dos bichos, torta na cara, bomba-relógio, cabo de guerra, impostor, imagem e ação (mímica em times), bingo,
+Jogos: quiz, corrida dos bichos, bomba-relógio, cabo de guerra, impostor, imagem e ação (mímica em times), bingo,
 desenho, stop, na mosca, quem é?, loteria, pódio e contagem da virada.
 
 ## Como funciona
@@ -29,7 +29,8 @@ telão conta uma vez por celular ligado, e cada resposta de celular conta duas. 
 - O telão publica na hora só quando muda a fase, a vez ou a bola; o resto espera e vai junto (`publica`, em `src/telao.js`).
 - Nos jogos de tocar rápido, os toques são contados no próprio celular, que manda só a soma, em intervalos que crescem com o número de
   pessoas (`cadencia`, em `src/comum.js`). A TV completa o movimento entre dois avisos.
-- Medido com 18 celulares simulados: cerca de 8 por segundo parado e 36 na corrida e no cabo de guerra.
+- Medido com 18 celulares simulados: cerca de 8 por segundo parado e entre 36 e 40 na corrida e no cabo de guerra, com pico de 69.
+- A pista da corrida nasce de um número sorteado (`curso`, em `src/corrida.js`): a TV e os celulares desenham a mesma pista sem trocar mensagem.
 
 ## Desenvolvimento
 
@@ -41,13 +42,17 @@ npm run dev
 Para testar sem internet, em abas do mesmo navegador: `/telao?local` e `/?s=CÓDIGO&local&eu=1`, `&eu=2`…
 
 As perguntas ficam em `src/conteudo.js`. Pergunta nova entra sempre no fim da lista do tema, porque o telão guarda pela posição quais já saíram.
+O mesmo vale para as cartas e os baralhos do Imagem e ação (`BARALHOS`).
 O endereço e a chave publicável do Supabase ficam em `src/config.js` e podem ser
 trocados por `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`.
 
 O visual é o de um programa de quiz ao vivo, e cada jogo tem a sua cor de palco:
 
 - `src/estilo.css`: base comum, com as cores (`[data-cor=…]`), botões, carinhas e animações. `src/telao.css` e `src/celular.css` têm o que é de cada tela.
-- `src/telao-novos.js` e `src/celular-novos.js` (com os `.css` de mesmo nome): corrida, torta, bomba, cabo de guerra e impostor. Os pedidos da bomba ficam em `PEDIDOS`, em `src/conteudo.js`.
+- `src/telao-novos.js` e `src/celular-novos.js` (com os `.css` de mesmo nome): corrida, bomba, cabo de guerra e impostor. Os pedidos da bomba ficam em `PEDIDOS`, em `src/conteudo.js`.
+- `src/corrida.js`: a pista e a física da corrida, iguais na TV e no celular. `src/corrida-tv.js` e `src/corrida-cel.js` só desenham; `src/cabo-tv.js` e `src/cabo-cel.js` fazem o mesmo para o cabo de guerra. Os bichos, os cenários e a torcida ficam em `src/arte.js`.
+- Ritmo do cabo de guerra: `NOS` (as horas de puxar) e `FURIA` (os momentos de tocar sem parar), em `src/comum.js`.
+- Em aparelho lento, os desenhos da corrida e do cabo usam menos pontos sozinhos (`poupa`, em `src/arte.js`).
 - `src/cena.js`: o palco atrás de tudo (raios de luz, holofotes, ícones flutuando).
 - `src/festa.js`: sons, música de suspense, voz e confete, gerados na hora, e a trilha de fundo. Som, música, volume e voz se ajustam em Ajustes.
 - `public/musica/trilha.mp3`: trilha de fundo original, composta por `scripts/trilha.py` com os instrumentos do FluidR3 (licença MIT). Só o telão baixa. Para usar outra música, troque o arquivo e acerte o começo e a duração da volta em `TRILHA`, em `src/festa.js`.
