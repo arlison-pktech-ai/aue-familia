@@ -50,7 +50,7 @@ export function criaTelasNovas({ P, EU, eu, estado, nome, espera, pontinhos, vib
       const cv = $('pista');
       if (!cv) return;
       if (R.cv !== cv) { R.cena?.fecha(); R.cv = cv; R.cena = pistaCelular(cv, { cena: g.sem % 3, itens: R.itens, e: eu().e, calmo }); R.ui = {}; if (g.ph !== 'l') $('treino').hidden = true;
-        gestos(cv.closest('.correr'), (x, y) => { R?.cena?.gesto('t', x, y); this.pisa(); }, (q, x, y) => { R?.cena?.gesto(q, x, y); if (q === 'c') this.salta(); else this.lado(q === 'd' ? 1 : -1); });
+        gestos(cv.closest('.correr'), (x, y, quando) => { R?.cena?.gesto('t', x, y); this.pisa(quando); }, (q, x, y) => { R?.cena?.gesto(q, x, y); if (q === 'c') this.salta(); else this.lado(q === 'd' ? 1 : -1); });
       }
       if (!R.anda) { R.anda = 1; const r = R, passo = q => { if (R !== r || S()?.m !== 'corrida' || S().g.k !== r.k || r.c.fim || !r.cv.isConnected) { r.anda = 0; r.cena?.fecha(); r.cv = null; return; } requestAnimationFrame(passo); this.passo(q); }; requestAnimationFrame(passo); }
     },
@@ -61,7 +61,13 @@ export function criaTelasNovas({ P, EU, eu, estado, nome, espera, pontinhos, vib
     },
     lado(l) { if (!R || R.c.fim) return; R.sabe = 1; this.treinou('lados'); if (desvia(R.c, l)) vibra(6); },
     salta() { if (!R || R.c.fim) return; this.treinou('cima'); if (pula(R.c)) vibra(12); },
-    pisa() { if (!R || R.c.fim || !corre(R.c)) return; vibra(6); if (R.c.toques > 3) this.treinou('toca'); },
+    pisa(quando = performance.now()) {
+      // a hora em que o dedo encostou, não a do último quadro: assim nenhum toque se perde quando o celular engasga
+      const atraso = Math.min(500, Math.max(0, performance.now() - quando)) || 0;
+      if (!R || R.c.fim || !corre(R.c, Date.now() - R.ini - atraso)) return;
+      vibra(6);
+      if (R.c.toques > 3) this.treinou('toca');
+    },
     /** Antes da largada dá para treinar: cada gesto feito ganha um visto. */
     treinou(q) { document.querySelector(`#treino [data-g=${q}]:not(.ok)`)?.classList.add('ok'); },
     grita(t, ms = 900) { const el = $('grito'); if (!el) return; el.textContent = t; if (!calmo) bate(el, 1.9); clearTimeout(this.cala); this.cala = setTimeout(() => { if (el.textContent === t) el.textContent = ''; }, ms); },
