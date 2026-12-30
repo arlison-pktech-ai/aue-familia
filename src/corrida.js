@@ -82,10 +82,10 @@ export function pula(r) {
   r.pulou = r.t; r.quer = 0; r.ev.push(['p', Math.round(r.t)]);
   return true;
 }
-/** Um toque de correr. Mais de 14 por segundo é tremida, não toque. */
-export function corre(r) {
-  if (r.t - r.tocou < 70) return false;
-  r.tocou = r.t; r.toques++;
+/** Um toque de correr, no instante t. Mais de 14 por segundo é tremida, não toque. r.t só anda a cada quadro: num celular lento, quem toca precisa dizer a hora do dedo. */
+export function corre(r, t = r.t) {
+  if (Math.abs(t - r.tocou) < 70) return false;
+  r.tocou = t; r.toques++;
   // quanto mais cheio, menos cada toque rende: 6 ou 7 toques por segundo já seguram perto do máximo
   r.pique = Math.min(1, r.pique + PASSO * (1.25 - 0.55 * r.pique));
   return true;

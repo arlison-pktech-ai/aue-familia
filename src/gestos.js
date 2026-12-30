@@ -4,13 +4,13 @@ const VOLTA = 34;   // px para emendar outro gesto sem tirar o dedo da tela
 
 /**
  * Cada dedo é lido por si, então dá para correr com um polegar enquanto o outro desvia.
- * passo(x, y) sai na hora em que o dedo encosta; desliza('e' | 'd' | 'c', x, y) sai assim que o sentido fica claro, sem esperar soltar.
+ * passo(x, y, quando) sai na hora em que o dedo encosta; desliza('e' | 'd' | 'c', x, y) sai assim que o sentido fica claro, sem esperar soltar.
  * Um deslize comprido vale uma pista só; para andar duas, são dois deslizes.
  */
 export function leitor(passo, desliza) {
   const dedos = new Map();
   return {
-    desce(id, x, y) { dedos.set(id, { x, y, foi: '' }); passo(x, y); },
+    desce(id, x, y, quando) { dedos.set(id, { x, y, foi: '' }); passo(x, y, quando); },
     move(id, x, y) {
       const a = dedos.get(id);
       if (!a) return;
@@ -34,7 +34,7 @@ export function gestos(el, passo, desliza) {
   // sem isto o navegador rola, dá zoom ou volta de página no meio da corrida
   for (const t of ['touchstart', 'touchmove']) el.addEventListener(t, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   el.addEventListener('contextmenu', e => e.preventDefault());
-  el.addEventListener('pointerdown', e => { if (!(e.button > 0)) l.desce(...em(e)); });
+  el.addEventListener('pointerdown', e => { if (!(e.button > 0)) l.desce(...em(e), e.timeStamp); });
   el.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) return l.sobe(e.pointerId); for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) l.move(...em(q)); });
   for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, e => l.sobe(e.pointerId));
 }
