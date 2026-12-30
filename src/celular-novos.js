@@ -1,9 +1,10 @@
 // Os jogos de movimento, no celular. Tudo que é rápido (toques, tropeços, ritmo) é resolvido aqui mesmo, sem esperar a rede:
 // o telão recebe só a soma, em intervalos que aumentam com o número de pessoas (veja cadencia em comum.js).
-import { $, esc, fmt, poe, ic, medalha, estouro, TIMES, LETRAS, decifra, acertou, valeStop, chaveStop, NOS, furia } from './comum.js';
+import { $, esc, fmt, poe, ic, medalha, estouro, TIMES, LETRAS, decifra, acertou, valeStop, chaveStop, NOS, furia, GESTOS, gesto } from './comum.js';
 import { estoura, festa } from './festa.js';
 import { bate, calmo } from './cena.js';
 import { ESTRELAS, PISTA, RETA, TURBO, anda, corre, corredor, curso, desvia, pula, veloc } from './corrida.js';
+import { gestos } from './gestos.js';
 import { pistaCelular } from './corrida-cel.js';
 import { caboCelular } from './cabo-cel.js';
 
@@ -13,7 +14,7 @@ export function criaTelasNovas({ P, EU, eu, estado, nome, espera, pontinhos, vib
   const minha = k => { if (resp.k !== k) { for (const x in resp) delete resp[x]; resp.k = k; } return resp; };
   const toque = (el, f) => { if (el && !el._t) { el._t = 1; el.addEventListener('pointerdown', e => { e.preventDefault(); f(e); }); el.addEventListener('contextmenu', e => e.preventDefault()); el.addEventListener('click', e => { if (!e.detail) f(e); }); } };
 
-  // ---------- corrida: um dedo corre, o outro desvia e pula
+  // ---------- corrida: a tela inteira é o controle. Tocar corre, deslizar para os lados desvia, deslizar para cima pula
   let R = null;
   const corrida = {
     foco: g => g.ids.includes(EU) && g.ph !== 'f' && !(R?.k === g.k && R.c.fim),
@@ -23,9 +24,8 @@ export function criaTelasNovas({ P, EU, eu, estado, nome, espera, pontinhos, vib
         const l = g.ph === 'f' ? g.ord.indexOf(EU) + 1 : 1 + g.d.filter((d, i) => d >= 1 && g.ids[i] !== EU).length, chegou = g.ph !== 'f' || g.r[EU] != null;
         return `<div class="centro">${estouro(ic(chegou ? 'bandeira' : 'corrida'))}<h2>${chegou ? 'Você chegou!' : 'Acabou a corrida!'}</h2>${R?.k === g.k && R.c.fim > 1 ? `<p class="faz">${(R.c.fim / 1000).toFixed(1).replace('.', ',')} segundos</p>` : ''}${g.ph === 'f' ? `<b class="gigante">${l}º</b>` : '<p>Olhe o telão para ver a sua posição.</p>'}</div>`;
       }
-      return `<div class="correr"><div class="cenario"><canvas id="pista" aria-label="Sua pista"></canvas><div class="painel"><b id="lugar"></b><div class="minipista"><i id="feito"></i><span id="eucorro">${medalha(eu().e)}</span></div><div id="tanque" class="tanque"></div></div><p id="grito" class="berro"></p></div>
-        <div class="dedos"><button id="esq" type="button" class="leve" aria-label="Esquerda">${ic('seta')}</button><button id="pul" type="button">PULAR</button><button id="dir" type="button" class="leve" aria-label="Direita">${ic('seta')}</button></div>
-        <button id="pisa" class="pisa" type="button"><i id="pique"></i><b>CORRE!</b><small>Toque sem parar</small></button></div>`;
+      return `<div class="correr solto"><div class="cenario"><canvas id="pista" aria-label="Sua pista. Toque para correr, deslize para os lados para desviar e para cima para pular."></canvas><div class="painel"><b id="lugar"></b><div class="minipista"><i id="feito"></i><span id="eucorro">${medalha(eu().e)}</span></div><div id="tanque" class="tanque"></div></div><p id="grito" class="berro"></p>
+        <div id="treino" class="treino">${GESTOS.map(([q, a, b]) => `<p data-g="${q}">${gesto(q)}<b>${a}</b><span>${b}</span></p>`).join('')}</div><div id="folego" class="folego"><i id="pique"></i><b>TOQUE SEM PARAR!</b></div></div></div>`;
     },
     muda(g, a) { if (g.ph === 'j' && a?.ph === 'l') vibra(80); if (g.ph === 'f' && a?.ph === 'j' && g.ord[0] === EU && g.r[EU] != null) { vibra([100, 50, 100, 50, 300]); festa(); } },
     depois(g) {
@@ -49,31 +49,25 @@ export function criaTelasNovas({ P, EU, eu, estado, nome, espera, pontinhos, vib
       R.g = g;
       const cv = $('pista');
       if (!cv) return;
-      if (R.cv !== cv) { R.cena?.fecha(); R.cv = cv; R.cena = pistaCelular(cv, { cena: g.sem % 3, itens: R.itens, e: eu().e, calmo }); this.gestos(cv); R.ui = {}; }
-      toque($('esq'), () => this.lado(-1)); toque($('dir'), () => this.lado(1)); toque($('pul'), () => this.salta()); toque($('pisa'), () => this.pisa());
+      if (R.cv !== cv) { R.cena?.fecha(); R.cv = cv; R.cena = pistaCelular(cv, { cena: g.sem % 3, itens: R.itens, e: eu().e, calmo }); R.ui = {}; if (g.ph !== 'l') $('treino').hidden = true;
+        gestos(cv.closest('.correr'), (x, y) => { R?.cena?.gesto('t', x, y); this.pisa(); }, (q, x, y) => { R?.cena?.gesto(q, x, y); if (q === 'c') this.salta(); else this.lado(q === 'd' ? 1 : -1); });
+      }
       if (!R.anda) { R.anda = 1; const r = R, passo = q => { if (R !== r || S()?.m !== 'corrida' || S().g.k !== r.k || r.c.fim || !r.cv.isConnected) { r.anda = 0; r.cena?.fecha(); r.cv = null; return; } requestAnimationFrame(passo); this.passo(q); }; requestAnimationFrame(passo); }
-    },
-    // na pista também vale arrastar para os lados ou para cima; um toque solto conta como passo
-    gestos(cv) {
-      let a = null; const area = cv.closest('.correr');
-      area.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
-      area.addEventListener('contextmenu', e => e.preventDefault());
-      cv.addEventListener('pointerdown', e => { a = [e.clientX, e.clientY, e.pointerId]; cv.setPointerCapture?.(e.pointerId); });
-      cv.addEventListener('pointermove', e => { if (!a || e.pointerId !== a[2]) return; const x = e.clientX - a[0], y = e.clientY - a[1]; if (Math.hypot(x, y) < 26) return; a = null; if (Math.abs(x) > Math.abs(y)) this.lado(Math.sign(x)); else if (y < 0) this.salta(); });
-      cv.addEventListener('pointerup', () => { if (a) this.pisa(); a = null; });
     },
     tecla(e) {
       if (!R?.anda || e.target.closest?.('input')) return;
       const f = { ArrowLeft: () => this.lado(-1), ArrowRight: () => this.lado(1), ArrowUp: () => this.salta(), ' ': () => this.pisa() }[e.key];
       if (f && !e.repeat) { e.preventDefault(); f(); }
     },
-    lado(l) { if (R && !R.c.fim && desvia(R.c, l)) vibra(6); },
-    salta() { if (R && !R.c.fim && pula(R.c)) vibra(12); },
-    pisa() { if (!R || R.c.fim || !corre(R.c)) return; vibra(6); const b = $('pisa'); if (b && !calmo) b.style.transform = `scale(${R.pe ? 0.985 : 0.97}) rotate(${(R.pe ^= 1) ? 0.6 : -0.6}deg)`; },
+    lado(l) { if (!R || R.c.fim) return; R.sabe = 1; this.treinou('lados'); if (desvia(R.c, l)) vibra(6); },
+    salta() { if (!R || R.c.fim) return; this.treinou('cima'); if (pula(R.c)) vibra(12); },
+    pisa() { if (!R || R.c.fim || !corre(R.c)) return; vibra(6); if (R.c.toques > 3) this.treinou('toca'); },
+    /** Antes da largada dá para treinar: cada gesto feito ganha um visto. */
+    treinou(q) { document.querySelector(`#treino [data-g=${q}]:not(.ok)`)?.classList.add('ok'); },
     grita(t, ms = 900) { const el = $('grito'); if (!el) return; el.textContent = t; if (!calmo) bate(el, 1.9); clearTimeout(this.cala); this.cala = setTimeout(() => { if (el.textContent === t) el.textContent = ''; }, ms); },
     aconteceu(q, o) {
       const r = R; r.cena.efeito(q, o, r.c);
-      if (q === 'caiu') { vibra([200, 60, 120]); this.grita('Opa!'); }
+      if (q === 'caiu') { vibra([200, 60, 120]); this.grita(r.sabe ? 'Opa!' : 'Deslize para desviar!', r.sabe ? 900 : 1700); }
       if (q === 'turbo') { vibra([30, 20, 30, 20, 60]); this.grita('TURBO!', 1400); }
       if (q === 'estrela') vibra(5);
       if (q === 'quebrou') vibra([40, 20, 40]);
@@ -98,14 +92,14 @@ export function criaTelasNovas({ P, EU, eu, estado, nome, espera, pontinhos, vib
       r.cena.pinta(c, q, alvo < 0 ? r.lado : [...r.riv.values()]);
       const s = Math.ceil(-alvo / 1000);
       if (alvo < 0 && s <= 3 && ui.s !== s) { ui.s = s; this.grita(String(s), 950); }
-      if (alvo >= 0 && !ui.foi) { ui.foi = 1; this.grita('CORRE!', 900); }
+      if (alvo >= 0 && !ui.foi) { ui.foi = 1; $('treino').hidden = true; this.grita('CORRE!', 900); }
       if (c.z > PISTA - RETA && !ui.reta) { ui.reta = 1; vibra([50, 30, 50]); this.grita('Reta final! Toque!', 1500); }
       if (agora - (ui.em || 0) > 80) {
         ui.em = agora; const l = this.lugar(), tq = c.t - c.turbo < TURBO ? 'turbo' : c.es;
         if (ui.l !== l && alvo > 1200) { ui.l = l; $('lugar').innerHTML = `${l}<small>º</small>`; if (alvo > 1500 && !calmo) bate($('lugar'), 1.5); }
         const k = `translateX(${((c.z / PISTA) * 100).toFixed(1)}cqw)`; $('eucorro').style.transform = k; $('feito').style.transform = `scaleX(${(c.z / PISTA).toFixed(3)})`;
         if (ui.tq !== tq) { ui.tq = tq; poe($('tanque'), tq === 'turbo' ? `<b>${ic('raio')} TURBO</b>` : Array.from({ length: ESTRELAS }, (_, i) => `<i class="${i < tq ? 'on' : ''}">${ic('estrela')}</i>`).join('')); }
-        const b = $('pisa'), n = c.pique > 0.8 ? 3 : c.pique > 0.5 ? 2 : c.pique > 0.2 ? 1 : 0; $('pique').style.transform = `scaleX(${c.pique.toFixed(3)})`; if (ui.n !== n) { ui.n = n; b.dataset.n = n; }
+        const b = $('folego'), n = c.pique > 0.8 ? 3 : c.pique > 0.5 ? 2 : c.pique > 0.2 ? 1 : 0; $('pique').style.transform = `scaleX(${c.pique.toFixed(3)})`; if (ui.n !== n) { ui.n = n; b.dataset.n = n; }
       }
       // cada celular começa a contar de um ponto sorteado, para os envios não chegarem todos juntos
       if (alvo > 0 && !c.fim && agora - Math.max(r.env, r.ini - r.at * r.g.ca) >= r.g.ca) { r.env = agora; manda({ t: 'cor', id: P.id, k: r.k, d: +(c.z / PISTA).toFixed(4), f: c.f, ms: Math.round(c.t), e: this.eventos(Math.max(1500, r.g.ca * 2.6)) }); }

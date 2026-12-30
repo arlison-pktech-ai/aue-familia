@@ -3,7 +3,7 @@
 import { PEDIDOS, BARALHOS } from './conteudo.js';
 import { som, fala, festa, estoura } from './festa.js';
 import { calmo, agita, bate } from './cena.js';
-import { $, esc, fmt, sorteia, embaralha, novoId, poe, ic, medalha, estouro, TIMES, LETRAS, cifra, acertou, chaveStop, valeStop, cadencia, NOS, furia, NOME } from './comum.js';
+import { $, esc, fmt, sorteia, embaralha, novoId, poe, ic, medalha, estouro, TIMES, LETRAS, cifra, acertou, chaveStop, valeStop, cadencia, NOS, furia, NOME, GESTOS, gesto } from './comum.js';
 import { DESVIO, PISTA, PULO, QUEDA, RETA, TURBO, anda, corredor, curso, folego, robo, suave, veloc } from './corrida.js';
 import { pistaTelao } from './corrida-tv.js';
 import { caboTelao } from './cabo-tv.js';
@@ -56,7 +56,7 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
   };
   const ultimo = (ev, q, t) => { for (let i = ev.length - 1; i >= 0; i--) if (ev[i][0] === q && ev[i][1] <= t) return ev[i][1]; return -1e5; };
   const RAIO = '<svg class="ic" viewBox="-42 -106 84 104" aria-hidden="true"><path d="M10-102-34-46H-4L-14-8 34-66H4z"/></svg>';
-  const COMO = [['corrida', 'Toque', 'sem parar para correr'], ['seta', 'Desvie', 'para os lados'], ['pulo', 'Pule', 'os obstáculos baixos'], ['raio', 'Turbo', 'quebra tudo pela frente']];
+  const COMO = [...GESTOS, ['raio', 'Turbo', 'quebra tudo pela frente']];
   const corrida = {
     novo() {
       trilha = new Map(); nar = { em: 0, lider: '' };
@@ -108,7 +108,7 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
       return `<div class="corrida" data-k="${G.k}"><canvas id="pista" aria-label="Corrida"></canvas><p class="narra" id="nar"></p>
         <div class="mapa"><i id="feito"></i>${l.map(i => `<span data-m="${i}">${medalha(acha(i).e)}</span>`).join('')}<u>${ic('bandeira')}</u></div>
         <ol class="torre ${l.length > 12 ? 'cheia' : ''}" style="--q:${l.length}">${l.map((i, n) => `<li data-t="${i}" style="transform:translateY(${n * 100}%)"><b>${n + 1}</b>${medalha(acha(i).e)}<span class="nm ${nome(i).length > 10 ? 'lg' : ''}">${esc(nome(i))}</span></li>`).join('')}</ol>
-        <div class="largando"><div class="cartaz"><div>${COMO.map(([i, a, b]) => `<p class="c-${i}">${i === 'pulo' ? ic('seta') : i === 'seta' ? ic(i) + ic(i) : i === 'raio' ? RAIO : ic(i)}<b>${a}</b><span>${b}</span></p>`).join('')}</div></div><b id="sem"></b></div></div>`;
+        <div class="largando"><div class="cartaz"><div>${COMO.map(([i, a, b]) => `<p class="c-${i}">${i === 'raio' ? RAIO : gesto(i)}<b>${a}</b><span>${b}</span></p>`).join('')}</div></div><b id="sem"></b></div></div>`;
     },
     depois(G) {
       const c = document.querySelector('.corrida');

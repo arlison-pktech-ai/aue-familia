@@ -1,5 +1,5 @@
 // A corrida na mão: a pista em perspectiva, vista de trás do próprio bicho.
-import { PISTA, RETA, QUEDA, TURBO, pulo, noAr, pistaEm } from './corrida.js';
+import { PISTA, RETA, QUEDA, TURBO, pulo, noAr, pistaEm, suave } from './corrida.js';
 import { ALTOS, BAIXOS, CACOS, CENAS, bichoCostas, ceu, chama, estrela, folha, letreiro2, longe, nuvens, pedacinhos, planta, poe2, portico, raiozinho as RAIO, rival, sombra, tapete, torcida, TINTA, poupa, encurta } from './arte.js';
 
 const LARG = 2.15, MEIA = 3.4, ATRAS = 5.1, LONGE = 92;
@@ -8,7 +8,7 @@ const hash = n => { const s = Math.sin(n * 127.1) * 43758.5; return s - Math.flo
 
 export function pistaCelular(cv, { cena, itens, e, calmo }) {
   const x = cv.getContext('2d', { alpha: false }), C = CENAS[cena], ped = pedacinhos(90);
-  const lento = poupa(); let zelo = 1, W = 0, H = 0, d = 1, F, hor, CAM = 3.8, fundo, vistas, ant = 0, camX = 0, chacoalha = 0;
+  const lento = poupa(); let zelo = 1, W = 0, H = 0, d = 1, F, hor, CAM = 3.8, fundo, vistas, ant = 0, camX = 0, chacoalha = 0, marcas = [];
   // o que enfeita a beira da pista, uma figura por tipo
   const verde = [0, 1, 2].map(t => ({ w: 1, h: 1.25, c: folha(190, 238, q => planta(q, cena, t, 95, 226, 178)) }));
   const povo = [0, 1].map(q => torcida(760, 170, q));
@@ -17,8 +17,8 @@ export function pistaCelular(cv, { cena, itens, e, calmo }) {
     const w = cv.clientWidth, h = cv.clientHeight;
     if (!w || !h) return;
     d = Math.min(2, devicePixelRatio || 1, Math.sqrt(900000 / (w * h))) * zelo; W = Math.round(w * d); H = Math.round(h * d); cv.width = W; cv.height = H;
-    // os pés ficam sempre a 84% da altura; em tela baixa a câmera desce para o horizonte não sumir
-    F = Math.min(W * 0.84, H * 1.05); hor = Math.max(H * 0.27, H * 0.84 - (F * 3.9) / ATRAS); CAM = ((H * 0.84 - hor) * ATRAS) / F;
+    // o terço de baixo é dos polegares: em tela alta os pés ficam a 66% da altura; em tela deitada descem, para a pista não sumir
+    const pe = H * Math.max(0.66, Math.min(0.8, 0.98 - (0.19 * H) / W)); F = Math.min(W * 0.84, H * 1.05); hor = Math.max(H * 0.27, pe - (F * 3.9) / ATRAS); CAM = ((pe - hor) * ATRAS) / F;
     fundo = ceu(cena, W * 1.25, hor * 1.25); vistas = { n: nuvens(cena, W * 1.6, hor), l: longe(cena, W * 1.6, hor * 0.62) };
   };
   mede(); const ob = new ResizeObserver(mede); ob.observe(cv);
@@ -91,7 +91,17 @@ export function pistaCelular(cv, { cena, itens, e, calmo }) {
       // riscos de velocidade
       const v = calmo ? 0 : turbo ? 1 : Math.max(0, r.pique - 0.72) * 2;
       if (v > 0.05 && t > 0 && caiu > QUEDA) { x.strokeStyle = turbo ? 'rgb(255 244 170 / .75)' : 'rgb(255 255 255 / .6)'; x.lineCap = 'round'; for (let i = 0; i < 12; i++) { const a = hash(i + Math.floor(agora / 70) * 13) * 6.283, k = 0.62 + hash(i * 3.7 + Math.floor(agora / 70)) * 0.2, R = Math.hypot(W, H) / 2; x.lineWidth = d * (1.5 + v * 2.5); x.globalAlpha = v * 0.8; x.beginPath(); x.moveTo(W / 2 + Math.cos(a) * R * k, H * 0.5 + Math.sin(a) * R * k); x.lineTo(W / 2 + Math.cos(a) * R * (k + 0.3), H * 0.5 + Math.sin(a) * R * (k + 0.3)); x.stroke(); } x.globalAlpha = 1; }
+      // o dedo cobre a tela, então a resposta aparece em volta dele
+      marcas = marcas.filter(m => agora - m.em < 380);
+      for (const m of marcas) {
+        const u = Math.min(1, Math.max(0, (agora - m.em) / 380)), a = m.x * W / cv.clientWidth, b = m.y * W / cv.clientWidth; x.save(); x.translate(a, b); x.lineCap = x.lineJoin = 'round'; x.globalAlpha = 1 - u;
+        if (m.q === 't') { x.beginPath(); x.arc(0, 0, (24 + (calmo ? 0 : 30 * suave(u))) * d, 0, 7); x.lineWidth = 7 * d * (1 - u * 0.6); x.strokeStyle = TINTA; x.stroke(); x.lineWidth *= 0.55; x.strokeStyle = r.pique > 0.8 ? '#ffe23d' : '#fff'; x.stroke(); }
+        else { x.rotate({ d: 0, e: Math.PI, c: -Math.PI / 2 }[m.q]); x.translate((calmo ? 30 : 10 + 46 * suave(u)) * d, 0); for (const [w, c] of [[17, TINTA], [9, m.q === 'c' ? '#ff7ab8' : '#ffd21f']]) { x.lineWidth = w * d; x.strokeStyle = c; for (const j of [0, 26]) { x.beginPath(); x.moveTo((j - 9) * d, -24 * d); x.lineTo((j + 11) * d, 0); x.lineTo((j - 9) * d, 24 * d); x.stroke(); } } }
+        x.restore();
+      }
     },
+    /** Marca no lugar do dedo: um anel a cada toque, uma seta a cada deslize. x e y em px da tela. */
+    gesto(q, a, b) { marcas.push({ q, x: a, y: b, em: performance.now() }); if (marcas.length > 9) marcas.shift(); },
     /** Estilhaços e brilhos no lugar onde a coisa aconteceu. */
     efeito(q, o, r) {
       const s = F / ATRAS, a = W / 2 + ((pistaEm(r, r.t) - 1) * LARG - camX) * s, b = hor + CAM * s;
