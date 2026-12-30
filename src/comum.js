@@ -161,3 +161,9 @@ export const proximaVirada = (agora = Date.now()) => {
   const ano = new Date(agora - MANAUS).getUTCFullYear() + 1;
   return { ano, em: Date.UTC(ano, 0, 1) + MANAUS };
 };
+
+/** Mão de luva, igual à dos bichos, para mostrar os gestos. */
+export const LUVA = (() => { const p = '<rect x="25" y="5" width="15" height="42" rx="7.5"/><rect x="9" y="33" width="13" height="25" rx="6.5" transform="rotate(-24 15 45)"/><rect x="16" y="32" width="37" height="33" rx="14"/>'; return `<svg class="luva" viewBox="0 0 64 72" aria-hidden="true"><g fill="#1b0640" stroke="#1b0640" stroke-width="8" stroke-linejoin="round">${p}</g><g fill="#fff">${p}</g><path d="M41 37v11M48.500 40v9" fill="none" stroke="#c9b8ea" stroke-width="3.500" stroke-linecap="round"/></svg>`; })();
+/** Os três gestos da corrida: no treino do celular e no cartaz do telão. */
+export const GESTOS = [['toca', 'Toque', 'sem parar para correr'], ['lados', 'Deslize', 'para os lados para desviar'], ['cima', 'Deslize', 'para cima para pular']];
+export const gesto = q => `<i class="gesto g-${q}">${q === 'toca' ? '<u></u>' : q === 'lados' ? ic('seta') + ic('seta') : ic('seta')}${LUVA}</i>`;
