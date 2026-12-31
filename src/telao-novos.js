@@ -1,7 +1,7 @@
 // Os jogos de movimento, no telão: corrida dos bichos, bomba-relógio, cabo de guerra e impostor.
 // O movimento é todo desenhado aqui, a partir de poucos dados: os celulares só mandam somas, e a TV preenche o caminho entre uma e outra.
 import { PEDIDOS, BARALHOS } from './conteudo.js';
-import { som, fala, festa, estoura } from './festa.js';
+import { som, fala, atraso, festa, estoura } from './festa.js';
 import { calmo, agita, bate } from './cena.js';
 import { $, esc, fmt, sorteia, embaralha, novoId, poe, ic, medalha, estouro, TIMES, LETRAS, cifra, acertou, chaveStop, valeStop, cadencia, NOS, furia, NOME, GESTOS, gesto } from './comum.js';
 import { DESVIO, PISTA, PULO, QUEDA, RETA, TURBO, anda, corredor, curso, folego, robo, suave, veloc } from './corrida.js';
@@ -99,7 +99,7 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
       const g = {};
       o.forEach((i, n) => { if (G.r[i] != null) g[i] = [1000, 700, 500][n] || 250; else if (G.fd[i] > 0.3) g[i] = 100; });
       pontos('Corrida dos bichos', g);
-      if (G.r[o[0]] != null) { fala(`${nome(o[0])} venceu a corrida!`); som.certo(); }
+      if (G.r[o[0]] != null) { fala('corrida-fim'); som.certo(); }
       fase('f', 2600);
     },
     final: G => (G.ph === 'f' ? chegada(G) : []),
@@ -120,7 +120,7 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
       if (Date.now() - nar.em < 2200) return;
       nar.em = Date.now(); const el = $('nar'); if (!el) return;
       el.textContent = t; bate(el, 1.3);
-      if (voz && Date.now() - (nar.voz || 0) > 6500) { nar.voz = Date.now(); fala(t); }
+      if (voz && Date.now() - (nar.voz || 0) > 6500) { nar.voz = Date.now(); fala(voz, voz === 'corrida-reta'); }
     },
     anima(G) {
       const c = document.querySelector('.corrida');
@@ -147,9 +147,9 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
             const [e] = k.ev[k.visto++]; if (t - k.ev[k.visto - 1][1] > 1500) continue;
             const o = 'cq'.includes(e) ? itens.reduce((m, o) => ('AB'.includes(o.t) && Math.abs(o.z - r.z) < Math.abs((m?.z ?? 1e9) - r.z) && Math.abs(o.f + 0.5 + r.des - r.p) < 0.6 ? o : m), null) : null;
             tela.efeito(e, r, o);
-            if (e === 'c') { som.tombo(); this.narra(G, `${nome(r.i)} levou um tombo!`, 1); }
+            if (e === 'c') { som.tombo(); this.narra(G, `${nome(r.i)} levou um tombo!`, 'corrida-tombo'); }
             if (e === 'q') som.quebra();
-            if (e === 't') { som.turbo(); this.narra(G, `${nome(r.i)} ligou o turbo!`, 1); }
+            if (e === 't') { som.turbo(); this.narra(G, `${nome(r.i)} ligou o turbo!`, 'corrida-turbo'); }
           }
           // estrelas que ficaram para trás brilham quando alguém passa por elas
           while (k.prox < itens.length && itens[k.prox].z < r.z) { const o = itens[k.prox++]; if (o.t === 'E' && Math.abs(o.f + 0.5 + r.des - r.p) < 0.5 && t > 0) tela.efeito('estrela', r, o); }
@@ -161,8 +161,8 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
         l.forEach((r, n) => { if (r.li && r.lugar !== n) { r.lugar = n; r.li.style.transform = `translateY(${n * 100}%)`; r.li.firstChild.textContent = n + 1; r.li.classList.toggle('um', !n); } if (r.ma) { r.ma.style.transform = `translateX(${(limita(r.z / PISTA, 0, 1) * 100).toFixed(1)}cqw)`; r.ma.style.zIndex = l.length - n; } });
         const prim = l[0]; feito.style.transform = `scaleX(${limita((prim?.z || 0) / PISTA, 0, 1).toFixed(3)})`;
         if (G.ph !== 'j' || chegou || !prim || t < 2500) return;
-        if (prim.z > PISTA - RETA && !nar.reta) { nar.reta = 1; nar.em = 0; this.narra(G, 'Reta final! Agora é só no toque!', 1); som.torcida(); agita(3); }
-        else if (prim.i !== nar.lider && prim.z - (l[1]?.z ?? 0) > 0.8) { const antes = nar.lider; nar.lider = prim.i; this.narra(G, `${nome(prim.i)} ${antes ? 'passou' : 'saiu'} na frente!`, 1); }
+        if (prim.z > PISTA - RETA && !nar.reta) { nar.reta = 1; nar.em = nar.voz = 0; this.narra(G, 'Reta final! Agora é só no toque!', 'corrida-reta'); som.torcida(); agita(3); }
+        else if (prim.i !== nar.lider && prim.z - (l[1]?.z ?? 0) > 0.8) { const antes = nar.lider; nar.lider = prim.i; this.narra(G, `${nome(prim.i)} ${antes ? 'passou' : 'saiu'} na frente!`, antes ? 'corrida-passou' : 'corrida-frente'); }
       };
       requestAnimationFrame(passo);
     },
@@ -230,15 +230,16 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
       if (G.ph === 'r' && resta(G) <= 0) { this.segue(G); muda(); return; }
       if (G.ph !== 'j') return;
       const agora = Date.now() - G.t0;
-      while (corda.prox < NOS.length && NOS[corda.prox].t < agora + 220) {
+      const antes = Math.round(atraso() * 1000);
+      while (corda.prox < NOS.length && NOS[corda.prox].t < agora + 220 + antes) {
         const n = NOS[corda.prox++], falta = n.t - agora;
         if (falta < -150) continue;
-        som.batida(Math.max(0, falta) / 1000, n.ouro || corda.prox % 4 === 1);
+        som.batida(Math.max(0, falta - antes) / 1000, n.ouro || corda.prox % 4 === 1);
         setTimeout(() => { if (eh(G, 'j')) this.puxao(n.ouro ? 1.6 : 1); }, Math.max(0, falta));
       }
       // força total: a batida para, o tambor rufa e vale tocar sem parar
       const fur = furia(agora);
-      if (fur !== !!corda.fur) { corda.fur = fur ? 1 : 0; if (fur) { som.rufo(3); fala('Força total!'); agita(5); } else agita(2); }
+      if (fur !== !!corda.fur) { corda.fur = fur ? 1 : 0; if (fur) { som.rufo(3); fala('cabo-forca'); agita(5); } else agita(2); }
       document.querySelector('.cabo')?.classList.toggle('furia', fur);
       if (agora - (G.pub || 0) > 2000 || agora < (G.pub || 0)) { G.pub = agora; publica(); }
       if (Math.abs(corda.x) >= 0.985) this.venceu(G, corda.x > 0 ? 1 : 0);
@@ -247,7 +248,7 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
     venceu(G, t) {
       G.gan = t; if (t >= 0) G.times[t].pt++;
       fase('r', 6500); G.x = corda.x;
-      if (t >= 0) { som.vitoria(); if (Math.abs(corda.x) > 0.9) som.splat(); som.torcida(); festa(); fala(`Time ${TIMES[t]} venceu a rodada!`); } else som.ninguem();
+      if (t >= 0) { som.vitoria(); if (Math.abs(corda.x) > 0.9) som.splat(); som.torcida(); festa(); fala(`time-${TIMES[t].toLowerCase()}`); } else som.ninguem();
       muda();
     },
     termina(G) {
@@ -356,7 +357,7 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
     explode(G) {
       G.vid[G.a]--; G.x = G.a; if (G.vid[G.a] <= 0) G.fora.push(G.a);
       fase('x', 4600); som.explode(); agita(6); muda();
-      setTimeout(() => { if (eh(G, 'x')) fala(G.vid[G.x] > 0 ? `Bum! ${nome(G.x)} perdeu uma vida.` : `Bum! ${nome(G.x)} saiu do jogo.`); }, 900);
+      setTimeout(() => { if (eh(G, 'x')) fala(G.vid[G.x] > 0 ? 'bomba-vida' : 'bomba-fora'); }, 900);
     },
     final(G) {
       if (!G.fora.length && !Object.values(G.vid).some(v => v < G.vmax)) return [];
@@ -442,7 +443,7 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
     vez(G) { const f = this.fila(G); while (G.vz < f.length && !acha(f[G.vz])) G.vz++; if (G.vz >= f.length) return this.votar(G); G.a = f[G.vz]; G.dur = this.tempo(G); G.ph = 'd'; G.end = Date.now() + G.dur; som.sobe(); },
     dicas(G) { G.vz = 0; this.vez(G); },
     proxima(G) { G.vz++; this.vez(G); },
-    votar(G) { G.a = ''; G.dur = 40000; fase('v', 40000); som.pergunta(); fala('Quem é o impostor? Votem no celular!'); },
+    votar(G) { G.a = ''; G.dur = 40000; fase('v', 40000); som.pergunta(); fala('impostor-votem'); },
     apura(G) {
       const c = {}; for (const x of Object.values(G.an)) c[x] = (c[x] || 0) + 1;
       const m = Math.max(0, ...Object.values(c)), l = Object.keys(c).filter(i => c[i] === m && acha(i));
@@ -453,7 +454,7 @@ export function criaJogosNovos({ H, acha, nome, vivo, pessoa, pontos, muda, publ
       if (!G.end || resta(G) > 0) return;
       if (G.ph === 'd') this.proxima(G);
       else if (G.ph === 'v') this.apura(G);
-      else if (G.ph === 's') { fase('a', 5200); if (G.pego) { som.vitoria(); festa(); } else som.ninguem(); fala(!G.sus ? 'Votos divididos. O impostor escapou!' : G.pego ? `${nome(G.sus)} era o impostor!` : `${nome(G.sus)} é inocente!`); }
+      else if (G.ph === 's') { fase('a', 5200); if (G.pego) { som.vitoria(); festa(); } else som.ninguem(); fala(!G.sus ? 'impostor-escapou' : G.pego ? 'impostor-pego' : 'impostor-inocente'); }
       else if (G.ph === 'a') { if (G.pego) { G.dur = 15000; fase('c', 15000); som.aposta(); } else this.fim(G); }
       else if (G.ph === 'c') this.fim(G);
       else return;
