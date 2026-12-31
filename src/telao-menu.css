@@ -1,22 +1,24 @@
-/* Abertura do telão: à esquerda o nome e o convite para entrar; à direita os jogos em cartas deitadas e, embaixo deles, a faixa do ranking.
+/* Abertura do telão: em cima, o nome, os botões e os jeitos de entrar; embaixo, os jogos em cartas deitadas e o ranking ao lado.
    Vem antes de telao.css, que ajusta para os jogos as peças comuns daqui (letreiro, listas e cartas). */
-.telao:not(.jogando) { --ent: clamp(1em, 100dvh / 44, 1.26em); } .telao:not(.jogando) #palco { padding: 1.4em 1.5em; }
-.inicio { display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); gap: 1.4em; min-height: 0; }
+.telao:not(.jogando) #topo { height: 6.4em; padding: 1em 1.5em 0; gap: .7em; background: none; box-shadow: none; } .telao:not(.jogando) #palco { padding: 1em 1.5em 1.4em; }
+.telao:not(.jogando) #topo button { flex-direction: column; justify-content: center; gap: .3em; width: 6em; height: 5em; padding: .3em .2em .5em; font-size: .92em; white-space: nowrap; } .telao:not(.jogando) #topo button .ic { width: 1.9em; height: 1.9em; }
+#topo .nome { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; font-size: 1em; font-weight: 400; } .nome .marcao { grid-template-columns: auto auto; column-gap: .22em; justify-items: start; align-items: center; justify-content: start; font-size: 3.3em; line-height: .92; white-space: nowrap; animation: none; } .nome .marcao .emblema { grid-row: span 2; width: 1.4em; height: 1.4em; margin: 0; animation: balanca 5s ease-in-out infinite; } .nome .marcao > span { grid-column: 2; } .nome .marcao > span:nth-child(2) { grid-row: span 2; } .nome .marcao small { align-self: end; } .nome .marcao .longo { font-size: .82em; }
+.onde { display: grid; justify-items: end; gap: .3em; margin-left: .6em; font: 700 1.05em/1.1 var(--txt); color: #e4d6ff; } .onde b { color: #fff; font-weight: 800; } .onde > span { display: flex; align-items: center; gap: .5em; } .onde .codigo { font-size: 1.5em; line-height: 1; }
+.telao:not(.jogando) #topo .abreqr { font-size: 1.02em; } #topo .semrede { font-size: .95em; }
 
-/* os três botões de quem organiza ficam embaixo do convite, na mesma largura */
-.telao:not(.jogando) #topo { position: absolute; left: 1.5em; bottom: 1.4em; width: calc(16.6 * var(--ent)); height: auto; padding: 0; gap: .5em; background: none; box-shadow: none; } .telao:not(.jogando) #topo :is(.logo, .info) { display: none; }
-.telao:not(.jogando) #topo button { flex: 1 1 auto; justify-content: center; gap: .35em; padding: .5em .3em .6em; font-size: calc(.8 * var(--ent)); white-space: nowrap; } .telao:not(.jogando) #topo .ic { width: 1.35em; height: 1.35em; }
-.telao:not(.jogando) #topo .semrede { position: fixed; left: 1em; top: 1em; }
+/* QR code em foco: o mais largo que a tela deixa, para a câmera pegar do sofá */
+#convite { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; background: rgb(27 6 64 / .78); cursor: pointer; } #convite[hidden] { display: none; } #convite .cartaz { cursor: default; animation: brota .35s; }
+#convite .cartaz > div { display: grid; grid-template-columns: auto auto; align-items: center; gap: 2.6em; padding: 1.7em 2.6em 1.7em 1.7em; } #convite .qr { width: min(33em, 74dvh); } .jeito { display: grid; justify-items: center; gap: .9em; width: 23em; text-align: center; } .jeito h2 { font-size: 2.85em; line-height: 1.05; } .jeito p { font-size: 1.5em; line-height: 1.35; } .jeito p b { font-weight: 800; font-size: 1.15em; white-space: nowrap; } .jeito .codigo { font-size: 4.2em; line-height: 1; } .jeito button { margin-top: .8em; font-size: 1.2em; }
+.qr svg { display: block; width: 100%; height: auto; }
 
-.entrar { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .7em; width: 16.6em; min-height: 0; padding-bottom: 3.1em; font-size: var(--ent); } .entrar .marcao { align-self: center; align-content: center; font-size: min(5.2em, calc(31em / var(--c))); animation: balanca 5s ease-in-out infinite; } .entrar h1 { display: grid; font-size: 1em; min-height: 0; }
 .cartaz { position: relative; padding: 1.55em; background: linear-gradient(#ffe04a, #ff9d00); border: .22em solid var(--tinta); border-radius: 2em; box-shadow: 0 .45em 0 var(--tinta); }
 .cartaz::before, .cartaz::after { content: ''; position: absolute; inset: .18em; border: 1.2em solid transparent; border-image: url(/luz-a.svg) 20 round; animation: acende 1s infinite; } .cartaz::after { border-image-source: url(/luz-b.svg); animation-delay: -.5s; }
 .cartaz > div { position: relative; z-index: 1; background: #fff; color: var(--tinta); border: .18em solid var(--tinta); border-radius: 1.05em; }
-.entrar .cartaz > div { padding: .7em .4em .8em; text-align: center; display: grid; gap: .45em; justify-items: center; } .entrar h2 { font-size: 1.6em; } .entrar p { font-size: .9em; line-height: 1.3; } .entrar p b { font-weight: 800; white-space: nowrap; font-size: min(1.05em, calc(22em / var(--h, 20))); } .qr { width: 11.7em; } .qr svg { display: block; width: 100%; height: auto; }
-.codigo { display: flex; gap: .16em; } .entrar .codigo { font-size: 2.2em; line-height: 1; } .codigo i { font: 400 1em/1.25 var(--disp); width: 1.2em; text-align: center; color: #fff; background: linear-gradient(var(--g1), var(--g2)); border: .07em solid var(--tinta); border-radius: .25em; box-shadow: 0 .08em 0 var(--tinta); }
+.codigo { display: flex; gap: .16em; } .codigo i { font: 400 1em/1.25 var(--disp); width: 1.2em; text-align: center; color: #fff; background: linear-gradient(var(--g1), var(--g2)); border: .07em solid var(--tinta); border-radius: .25em; box-shadow: 0 .08em 0 var(--tinta); }
 
 /* ---------- jogos: quatro colunas. O Quiz vale quatro cartas ---------- */
-.lado-jogos { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: .9em; min-height: 0; }
+/* a coluna do ranking se alarga quando passa de dez pessoas, e a lista vira duas colunas */
+.inicio { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 19em; gap: 1.3em; min-height: 0; } .inicio.cheia { grid-template-columns: minmax(0, 1fr) 24em; } .cheia .grade .jogo:not(.gd) b { font-size: 1.48em; } .cheia .jogo.gd small { font-size: 1.22em; }
 .menu { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; } .grade { grid-row: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .9em; min-height: 0; }
 .tit { display: flex; gap: .8em; align-items: center; margin-bottom: 1em; } .tit h2 { flex: 1; font-size: 2.6em; text-shadow: var(--contorno); } .menu .tit { margin-bottom: .6em; }
 .telao .jogo { position: relative; overflow: hidden; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: .15em; padding: .5em .4em .8em; color: var(--txtc, #fff); font-size: 1em; text-align: center; background: linear-gradient(165deg, var(--g1), var(--g2) 95%); border: .24em solid var(--tinta); border-radius: 1.5em; box-shadow: inset 0 -.5em 0 rgb(27 6 64 / .28), inset 0 .2em 0 rgb(255 255 255 / .55), 0 .35em 0 var(--tinta); transition: transform .16s cubic-bezier(.2, 1.6, .4, 1); }
@@ -30,17 +32,17 @@
 .nova .jogo { animation: brota .45s backwards; animation-delay: calc(var(--n) * 45ms); }
 .dica { grid-row: 3; margin-top: .7em; text-align: center; text-shadow: 0 .1em 0 rgb(27 6 64 / .6); }
 
-/* ---------- faixa de baixo: a carta do pódio geral abre a lista de quem está jogando ---------- */
-.rank { grid-column: 1 / -1; display: grid; grid-template-columns: calc((100% - 2.7em) / 4) minmax(0, 1fr); height: var(--alt, 7em); min-height: 0; background: rgb(27 6 64 / .5); border-radius: 1.5em; box-shadow: 0 .35em 0 rgb(27 6 64 / .5); }
-.rank .jogo :is(small, br) { display: none; } .rank .jogo { padding-top: .35em; }
-.rank ol { display: grid; grid-template-columns: repeat(var(--col, 3), minmax(0, 1fr)); align-content: space-evenly; gap: .4em .5em; min-height: 0; overflow: hidden; padding: .5em .8em; }
+/* ---------- ranking: a carta do pódio geral abre a lista de quem está jogando ---------- */
+.rank { display: grid; grid-template-rows: 5em minmax(0, 1fr); min-height: 0; background: rgb(27 6 64 / .5); border-radius: 1.5em; box-shadow: 0 .35em 0 rgb(27 6 64 / .5); }
+.telao .rank .jogo { grid-template: minmax(0, 1fr) / auto auto; justify-content: center; align-items: center; gap: .9em; padding: .2em .8em .6em; } .rank .jogo i { width: 3.6em; height: 100%; } .rank .jogo b { font-size: 2.1em; } .rank .jogo :is(small, br) { display: none; }
+.rank ol { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--lin, 1), auto); grid-auto-columns: minmax(0, 1fr); align-content: start; gap: .32em .5em; min-height: 0; overflow: hidden; padding: .75em .7em .4em; }
 .rank li, .linhas li, .resto li, .ganhos li { position: relative; display: flex; align-items: center; gap: .5em; padding: .3em .9em .3em .35em; font: 400 1.3em/1.2 var(--disp); color: var(--tinta); background: #fff; border: .14em solid var(--tinta); border-radius: 99px; box-shadow: 0 .16em 0 var(--tinta); }
 .rank li { gap: .3em; min-width: 0; padding-block: .2em; padding-right: .7em; } .rank .nm { flex: 1; min-width: 0; } :is(.rank, .resto) .nm.lg { font-size: .8em; line-height: 1; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .rank .mede .nm.lg { display: block; overflow-wrap: normal; }
-.rank .duas li:not(.demais) { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: .35em; padding-block: .12em; line-height: 1.1; } .rank .duas :is(.pos, .av) { grid-row: span 2; } .rank .duas .av { font-size: 1.02em; align-self: center; } .rank .duas .pos { align-self: center; } .rank .sem li b { display: none; } .rank .duas .nm { display: block; font-size: 1em; line-height: 1.15; white-space: nowrap; text-overflow: ellipsis; } .rank .duas li b { font-size: .84em; line-height: 1; color: #6a35c9; } .rank .duas .um b { color: inherit; }
+.rank .duas li:not(.demais) { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: .35em; padding-block: .12em; line-height: 1.1; } .rank .duas :is(.pos, .av) { grid-row: span 2; } .rank .duas .av { font-size: 1.02em; align-self: center; } .rank .duas .pos { align-self: center; } .rank .duas .nm { display: block; font-size: 1em; line-height: 1.15; white-space: nowrap; text-overflow: ellipsis; } .rank .duas li b { font-size: .84em; line-height: 1; color: #6a35c9; } .rank .duas .um b { color: inherit; }
 .rank .demais { justify-content: center; padding: .3em; background: none; border-color: transparent; box-shadow: none; color: #fff; text-shadow: var(--contorno); } .rank .demais:empty, .rank [hidden] { display: none; } .rank li b { font-weight: 400; } .rank .pos { width: 1.2em; text-align: center; flex: none; opacity: .6; } .rank .um { background: linear-gradient(#ffe95a, var(--sol)); } .rank .um .pos { opacity: 1; } .rank .fora { opacity: .55; } .rank .av { font-size: .84em; }
-.rank .vazio { grid-column: 1 / -1; justify-content: center; padding: 0; font-size: 1.8em; background: none; border: 0; box-shadow: none; color: #fff; text-shadow: var(--contorno); }
+.rank .vazio { justify-content: center; margin-top: 1.2em; padding: 0 .5em; text-align: center; font-size: 1.8em; background: none; border: 0; box-shadow: none; color: #fff; text-shadow: var(--contorno); }
 
 @media (max-width: 900px) {
-  .telao:not(.jogando) { --ent: 1em; } .telao:not(.jogando) #topo { position: static; width: auto; padding: 1.2em 1.2em 0; }
-  .inicio, .lado-jogos { grid-template: none / minmax(0, 1fr); } .lado-jogos { order: -1; } .entrar { width: auto; padding: 0; justify-items: center; } .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 9em; } .rank { height: auto; grid-template-columns: minmax(0, 1fr); } .rank .jogo { height: 8em; } .rank ol { --col: 1 !important; }
+  .telao:not(.jogando) #topo { height: auto; } #topo .nome { flex: 1 1 100%; } .inicio, .inicio.cheia { grid-template: none / minmax(0, 1fr); } .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 9em; } .rank ol { grid-auto-flow: row; grid-template-rows: none; }
+  #convite .cartaz > div { grid-template-columns: auto; padding: 1.4em; } #convite .qr { width: 20em; margin: auto; }
 }

@@ -11,7 +11,6 @@
 #topo button { font-size: .95em; } #topo.curto .host { display: none; } #topo .semrede { background: #ff3b5c; padding: .3em .9em; border-radius: 99px; white-space: nowrap; }
 .passos-q { display: flex; align-items: center; gap: .35em; } .passos-q i { display: grid; place-items: center; width: 1.05em; height: 1.05em; border-radius: 50%; background: #55309c; font: 400 1.15em/1 var(--disp); color: var(--tinta); transition: background .3s; } .passos-q .foi { background: var(--lima); } .passos-q .agora { width: 1.75em; height: 1.75em; background: var(--sol); animation: pulsa 1.2s infinite; } .passos-q .ic { width: .95em; height: .95em; } .passos-q .fim:not(.agora) { background: none; color: var(--sol); }
 
-.jogando #topo :is([data-d=ajustes], [data-d=pessoas]) { display: none; }
 
 /* linha fixa: na abertura o cabeçalho sai do fluxo e, sem isto, o palco cairia na linha que só tem a altura do conteúdo */
 #palco { grid-row: 2; display: grid; padding: 1.3em 1.6em .9em; overflow: hidden; }

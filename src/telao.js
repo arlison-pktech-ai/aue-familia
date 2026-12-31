@@ -826,12 +826,26 @@ function executa(a) {
 // ---------- tela
 const link = () => `${location.origin}/?s=${H.sala}${sufixoLocal}`;
 const qr = t => { const q = qrcode(0, 'M'); q.addData(t); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); };
+const ICQR = '<svg class="ic" viewBox="0 0 21 21" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h9v9H0zm2 2v5h5V2zM12 0h9v9h-9zm2 2v5h5V2zM0 12h9v9H0zm2 2v5h5v-5z"/><path d="M3.500 3.500h2v2h-2zM15.500 3.500h2v2h-2zM3.500 15.500h2v2h-2zM12 12h3v3h-3zM18 12h3v3h-3zM15 15h3v3h-3zM12 18h3v3h-3zM18 18h3v3h-3z"/></svg>';
+const codigo = () => `<span class="codigo" aria-label="Sala ${H.sala}">${[...H.sala].map(x => `<i>${x}</i>`).join('')}</span>`;
 const topo = () => {
   const G = H.G, j = G && jogos[G.m];
   document.title = `${H.festa || NOME} · Telão`;
-  poe($('topo'), `${marca(H.festa)}${G ? `<span class="qual">${ic(j.icone?.(G) || (G.m === 'bomba' ? 'bombinha' : G.m))}<h1>${esc(j.titulo(G))}</h1></span>${j.passos?.(G) || ''}` : ''}<span class="info">${esc(j ? j.info(G) : '')}</span>
-    ${G ? `<span class="sala"><span class="host">${esc(location.host)} · </span>sala<b>${H.sala}</b></span>` : ''}${noAr ? '' : '<span class="semrede">Conectando…</span>'}
-    <button class="leve" data-d="pessoas">${ic('quem')}Pessoas</button><button class="leve" data-d="ajustes">${ic('ajustes')}Ajustes</button><button class="leve" data-d="cheia" aria-label="Tela cheia">${ic('cheia')}${G ? '' : 'Tela cheia'}</button>`);
+  const semrede = noAr ? '' : '<span class="semrede">Conectando…</span>', bt = (d, i, l) => `<button class="leve" data-d="${d}">${ic(i)}${l}</button>`;
+  // no menu, o site e o código ficam colados no botão do QR code: são os três jeitos de entrar
+  poe($('topo'), G
+    ? `${marca(H.festa)}<span class="qual">${ic(j.icone?.(G) || (G.m === 'bomba' ? 'bombinha' : G.m))}<h1>${esc(j.titulo(G))}</h1></span>${j.passos?.(G) || ''}<span class="info">${esc(j.info(G))}</span>
+      <span class="sala"><span class="host">${esc(location.host)} · </span>sala<b>${H.sala}</b></span>${semrede}<button class="leve" data-d="cheia" aria-label="Tela cheia">${ic('cheia')}</button>`
+    : `<h1 class="nome">${letreiro(H.festa)}</h1>${semrede}${bt('pessoas', 'quem', 'Pessoas')}${bt('ajustes', 'ajustes', 'Ajustes')}${bt('cheia', 'cheia', 'Tela cheia')}<p class="onde"><b>${esc(location.host)}</b><span>sala ${codigo()}</span></p><button class="abreqr" data-d="qr">${ICQR}QR code</button>`);
+};
+/** QR code grande, em foco. Fica por cima do menu até alguém tocar nele ou um jogo começar. */
+let convidando = false;
+const convite = v => {
+  if (v != null) convidando = v;
+  if (H.G) convidando = false;
+  const el = $('convite');
+  el.hidden = !convidando;
+  poe(el, convidando ? `<div class="cartaz" role="dialog" aria-label="Entrar na sala"><div><div class="qr">${qr(link())}</div><div class="jeito"><h2>Aponte a câmera e entre!</h2><p>ou abra no celular<br><b>${esc(location.host)}</b></p><p>e digite a sala</p>${codigo()}<button class="leve" data-d="qr">Fechar</button></div></div></div>` : '');
 };
 const cartao = (id, cor, icone, nome, sub, n, tam = '') => `<button class="jogo ${tam}" data-a="${id}" data-cor="${cor}" style="--n:${n}"><i>${ic(icone)}</i><span><b>${esc(nome)}</b><br><small>${sub}</small></span></button>`;
 const inicio = () => {
@@ -842,9 +856,8 @@ const inicio = () => {
     const l = temas(), larga = 4 * Math.ceil(l.length / 4) - l.length + 1;
     html = `<div class="tit"><h2>Escolha o tema</h2><button class="leve" data-a="qtd">${H.qtd} perguntas</button><button class="leve" data-a="sair">Voltar</button></div><div class="grade temas" style="--larga:${larga}">${l.map((x, i) => cartao(x.id, COR[x.e], x.e, x.nome, `${x.q.length + x.v.length} ${x.q.length + x.v.length === 1 ? 'pergunta' : 'perguntas'}`, i)).join('')}</div>${H.minhas.length ? '' : '<p class="dica">Dica: em Ajustes, dá para criar perguntas sobre a própria família.</p>'}`;
   } else html = `<div class="grade">${MENU.map((m, i) => (i === geral ? '' : carta(m, i))).join('')}</div>`;
-  return `<div class="inicio"><section class="entrar"><h1>${letreiro(H.festa)}</h1><div class="cartaz"><div><h2>Aponte a câmera e entre!</h2><div class="qr">${qr(link())}</div><p style="--h:${location.host.length}">ou digite a sala em<br><b>${esc(location.host)}</b></p><p class="codigo" aria-label="Sala ${H.sala}">${[...H.sala].map(x => `<i>${x}</i>`).join('')}</p></div></div></section>
-    <div class="lado-jogos"><section class="menu">${html}</section>
-    <section class="rank" style="--alt:${l.length > 12 ? 9.4 : l.length > 8 ? 8.2 : 7.3}em">${carta(MENU[geral], geral)}<ol aria-label="Ranking">${l.map(p => `<li class="${p.x && lugar(p) === 1 ? 'um' : ''} ${vivo(p) ? '' : 'fora'}"><span class="pos">${p.x ? lugar(p) + 'º' : '·'}</span>${pessoa(p)}<b>${fmt(p.x)}</b></li>`).join('') || '<li class="vazio">Quem entrar aparece aqui</li>'}<li class="demais"></li></ol></section></div></div>`;
+  return `<div class="inicio ${l.length > 10 ? 'cheia' : ''}"><section class="menu">${html}</section>
+    <section class="rank">${carta(MENU[geral], geral)}<ol aria-label="Ranking">${l.map(p => `<li class="${p.x && lugar(p) === 1 ? 'um' : ''} ${vivo(p) ? '' : 'fora'}"><span class="pos">${p.x ? lugar(p) + 'º' : '·'}</span>${pessoa(p)}<b>${fmt(p.x)}</b></li>`).join('') || '<li class="vazio">Quem entrar aparece aqui</li>'}<li class="demais"></li></ol></section></div>`;
 };
 
 // ---------- troca de cena: a cortina cobre a tela, a página muda por baixo e a cortina sai
@@ -880,21 +893,22 @@ const aperta = (el, sobra, min = 0.5) => {
   const t = parseFloat(getComputedStyle(el).fontSize);
   for (let z = 0.96; z >= min && sobra(); z -= 0.04) el.style.fontSize = `${t * z}px`;
 };
-/** Jeitos de arrumar a faixa do ranking, da maior letra para a menor: colunas, tamanho e onde vão os pontos (ao lado do nome, embaixo ou, com muita gente, só no pódio). */
-const FAIXA = [1.7, 1.55, 1.4, 1.3, 1.2, 1.1, 1.02, 0.95, 0.88, 0.8, 0.74].flatMap(z => ['', 'duas', 'sem'].flatMap(q => [2, 3, 4, 5].map(c => [c, z, q])));
-/** Abertura: o nome encolhe para o painel do QR code caber inteiro, e a faixa do ranking usa a maior letra em que cabe todo mundo; se nem na menor couber, resume quem ficou de fora. */
+/** Jeitos de arrumar o ranking, da maior letra para a menor: colunas, tamanho e se os pontos vão embaixo do nome. */
+const LISTA = [1.75, 1.6, 1.45, 1.3, 1.2, 1.1, 1.05, 1, 0.95, 0.9, 0.84, 0.76].flatMap(z => [false, true].flatMap(duas => [1, 2, 3].map(c => [c, z, duas])));
+/** Abertura: o nome encolhe até caber ao lado dos botões, e o ranking usa a maior letra em que cabe todo mundo; se nem na menor couber, resume quem ficou de fora. */
 const cabeInicio = p => {
-  const h1 = p.querySelector('.entrar h1'), nome = h1.firstElementChild, ol = p.querySelector('.rank ol'), demais = ol.lastElementChild;
-  aperta(nome, () => nome.offsetHeight > h1.clientHeight || nome.scrollWidth > h1.clientWidth + 1, 0.3);
+  const h1 = document.querySelector('#topo .nome'), ol = p.querySelector('.rank ol'), demais = ol.lastElementChild;
+  if (h1) { const nome = h1.firstElementChild; aperta(nome, () => nome.offsetHeight > h1.clientHeight + 1 || nome.scrollWidth > h1.clientWidth + 1, 0.3); }
   const l = [...ol.children].slice(0, -1), sobra = () => ol.scrollHeight > ol.clientHeight + 1;
   const partido = li => { const e = li.querySelector('.nm'); return e && (e.scrollWidth > e.clientWidth + 1 || e.offsetHeight > parseFloat(getComputedStyle(e).fontSize) * 2.4); };
   demais.textContent = ''; for (const li of l) li.hidden = false;
-  const poe = ([c, z, q]) => { ol.style.setProperty('--col', c); ol.style.fontSize = `${z / 1.3}em`; ol.classList.toggle('duas', q === 'duas'); ol.classList.toggle('sem', q === 'sem'); };
-  // com a classe "mede" o nome não é cortado nem partido no meio da palavra; quem não cabe nem na menor letra fica de fora da conta
-  ol.classList.add('mede'); poe([4, 0.8, 'duas']);
-  const conta = l.filter(li => !partido(li)), bom = FAIXA.find(f => { if (f[2] === 'sem' && l.length < 13) return false; poe(f); return !sobra() && !conta.some(partido); });
+  // de cima para baixo: a segunda coluna continua a primeira
+  const poe = ([c, z, duas]) => { ol.style.setProperty('--lin', Math.ceil(l.length / c)); ol.style.fontSize = `${z / 1.3}em`; ol.classList.toggle('duas', duas); };
+  // com a classe "mede" o nome não é cortado nem partido no meio da palavra; nome comprido demais não encolhe a lista inteira: ganha reticências
+  ol.classList.add('mede'); poe(l.length > 10 ? [2, 0.84, true] : [1, 1.2, true]);
+  const conta = l.filter(li => !partido(li)), bom = (l.length > 10 ? [...LISTA.filter(f => f[2]), ...LISTA] : LISTA).find(f => { if (f[0] > l.length) return false; poe(f); return !sobra() && !conta.some(partido); });
   ol.classList.remove('mede');
-  if (!bom) poe([5, 0.8, 'sem']);
+  if (!bom) poe([3, 0.76, true]);
   for (let n = l.length - 1; n > 0 && sobra(); n--) { l[n].hidden = true; demais.textContent = `e mais ${l.length - n}`; }
 };
 /** Cabeçalho: primeiro sai o endereço, depois a letra diminui, até o nome, o jogo e o código da sala caberem inteiros. */
@@ -924,7 +938,7 @@ function desenha() {
   onde = aqui;
   if (antes && antes !== aqui && !calmo) cortina(aqui);
   if (Date.now() < coberto) return;
-  topo();
+  topo(); convite();
   document.body.classList.toggle('jogando', !!G);
   pintaPalco(G ? corDoPalco(G.m, { ...G, te: G.qs?.[G.i]?.te }) : 'roxo');
   enfeita(G ? ENFEITES[G.m](G) : ['?', 'estrela', 'trofeu', '?', 'raio', 'musica']);
@@ -980,8 +994,11 @@ document.addEventListener('click', e => {
   if (b.dataset.a) return executa(b.dataset.a);
   const d = b.dataset.d;
   if (d === 'cheia') return document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => avisa('Use a tecla F11.'));
+  if (d === 'qr') return convite(!convidando);
   ({ pessoas: dlgPessoas, ajustes: dlgAjustes })[d]?.();
 });
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && convidando) convite(false); });
 
 // ---------- janelas
 const dlg = $('dlg');
