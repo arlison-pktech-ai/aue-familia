@@ -5,7 +5,8 @@ import './telao-novos.css';
 import qrcode from 'qrcode-generator';
 import { telao as abreRede, sufixoLocal } from './rede.js';
 import { TEMAS, MOSCA, DESENHOS, QUEM, BARALHOS, CATEGORIAS } from './conteudo.js';
-import { som, fala, festa, estoura, paraFesta, musica, trilha, somLigado, vozLigada, musicaVale } from './festa.js';
+import { som, fala, calaVoz, usaVoz, festa, estoura, paraFesta, musica, trilha, somLigado, vozLigada, musicaVale } from './festa.js';
+import { VOZ } from './voz.js';
 import { calmo, pintaPalco, agita, enfeita, bate, conta } from './cena.js';
 import { criaJogosNovos } from './telao-novos.js';
 import {
@@ -13,6 +14,7 @@ import {
   BINGO, cartela, faltam, VALE, pedra, cabecaBingo, LOT_N, LOT_MAX, surpresinha, CORES, quadro, acertou, cifra, TIMES, ic, medalha, tom, estouro, COR, corDoPalco, marca, letreiro, NOME, proximaVirada, APOSTAS, valorAposta, sinal, LETRAS_STOP, chaveStop, valeStop,
 } from './comum.js';
 
+const temVoz = usaVoz(VOZ);
 // O telão é quem manda: guarda jogadores e pontos, aplica as regras e publica o estado para os celulares.
 const novaSala = () => Array.from({ length: 4 }, () => sorteia([...'ABCDEFGHJKLMNPRSTUVXZ'])).join('');
 const H = carrega('aue-telao', {
@@ -293,7 +295,7 @@ const jogos = {
       const l = Array.from({ length: 75 }, (_, i) => i + 1).filter(n => !G.n.includes(n));
       if (!l.length) { G.auto = false; return; }
       const n = sorteia(l); G.n.push(n); G.cl = ''; G.nx = Date.now() + H.ritmo * 1000;
-      som.pedra(); setTimeout(() => fala(`${BINGO[Math.floor((n - 1) / 15)]}, ${n}`), 250);
+      som.pedra(); setTimeout(() => fala([`letra-${BINGO[Math.floor((n - 1) / 15)].toLowerCase()}`, `n${n}`]), 250);
     },
     tick(G) {
       if (G.auto && Date.now() >= G.nx) { this.tira(G); muda(); }
@@ -316,7 +318,7 @@ const jogos = {
         G.w[chave] = 1; G.auto = false; G.ult = p.p; pontos('Bingo', { [p.p]: 2000 });
         G.cl = `BINGO! ${p.n} fechou ${VALE[G.vale]}: +2.000${H.brinde ? ` e ${H.brinde}` : ''}`;
         if (G.vale === 'c') { G.fim = true; G.fimEm = Date.now() + 9000; } else G.sobe = true;
-        som.vitoria(); festa(); fala(`Bingo! ${p.n} ganhou!`);
+        som.vitoria(); festa(); fala('bingo');
       }
       muda();
     },
@@ -409,7 +411,7 @@ const jogos = {
     ac: (G, i) => G.tk[i].filter(n => G.n.includes(n)).length,
     tira(G) {
       const l = Array.from({ length: LOT_MAX }, (_, i) => i + 1).filter(n => !G.n.includes(n));
-      G.n.push(sorteia(l)); G.nx = Date.now() + 3200; som.pedra(); fala(String(G.n.at(-1)));
+      G.n.push(sorteia(l)); G.nx = Date.now() + 3200; som.pedra(); fala(`n${G.n.at(-1)}`);
       if (G.n.length < LOT_N) return;
       // empate: bolinhas extras até sobrar um; só continua empatado quem fez apostas iguais
       const g = (G.em || Object.keys(G.tk)).filter(acha), m = Math.max(0, ...g.map(i => this.ac(G, i)));
@@ -652,7 +654,7 @@ const jogos = {
       const g = this.grupos(G, G.ci).find(y => y.c === c);
       if (g) G.x[`${G.ci}:${c}`] = { v: g.votos, d: !g.vale };
     },
-    fecha(G, pid = '') { G.quem = pid; fase('f', 3200); som.vitoria(); fala(pid ? `Stop! ${nome(pid)} terminou primeiro.` : 'Stop! Acabou o tempo.'); },
+    fecha(G, pid = '') { G.quem = pid; fase('f', 3200); som.vitoria(); fala(pid ? 'stop-quem' : 'stop-tempo'); },
     titulo: G => (G.ph === 'cfg' ? 'Stop' : `Stop · rodada ${G.r} de ${H.stp.rod}${G.ph === 'l' ? '' : ` · letra ${G.l}`}`),
     info: G => (G.ph === 'v' ? `Categoria ${G.ci + 1} de ${G.cats.length}` : ''),
     acts(G) {
@@ -688,7 +690,7 @@ const jogos = {
     tick(G) {
       if (G.ph === 'l') { const el = $('sorte'); if (el) el.textContent = sorteia([...LETRAS_STOP]); }
       if (!G.end || resta(G) > 0) return;
-      if (G.ph === 'l') { fase('w', G.dur); som.larga(); fala(`Letra ${G.l}`); muda(); }
+      if (G.ph === 'l') { fase('w', G.dur); som.larga(); fala(`letra-${G.l.toLowerCase()}`); muda(); }
       else if (G.ph === 'w') { this.fecha(G); muda(); }
       else if (G.ph === 'f') { G.ph = 'v'; G.end = 0; muda(); }
     },
@@ -759,7 +761,7 @@ const jogos = {
     faz(G, a) { if (a === 'teste') { paraFesta(); Object.assign(G, { end: Date.now() + 10900, foi: false }); } },
     tick(G) {
       const s = Math.ceil((G.end - Date.now()) / 1000);
-      if (s <= 0 && !G.foi) { G.foi = true; som.vitoria(); setTimeout(som.vitoria, 1700); fala(`Feliz ${G.ano}, ${H.festa || 'família'}!`); festa(true); return muda(); }
+      if (s <= 0 && !G.foi) { G.foi = true; som.vitoria(); setTimeout(som.vitoria, 1700); fala('virada'); festa(true); return muda(); }
       if (s > 0 && s !== G.s) { G.s = s; if (s <= 10) som[s > 3 ? 'conta' : 'ja'](); const el = $('vt'); if (el) { const t = s <= 10 ? String(s) : falta(s); el.innerHTML = emCasas(t); el.style.setProperty('--n', t.length); el.className = s <= 10 ? 'ultimos' : ''; if (s <= 10) { bate(el, 2.4); pintaPalco(['rosa', 'azul', 'laranja', 'verde', 'lilas', 'vermelho', 'turquesa'][s % 7]); agita(5); } } }
     },
     html: G => `<div class="meio virada"><h2>${G.foi ? `Feliz Ano Novo, ${esc(H.festa || 'família')}!` : `Falta pouco para ${G.ano}`}</h2><b id="vt" class="${G.foi ? 'foi' : ''}">${G.foi ? G.ano : ''}</b></div>`,
@@ -802,7 +804,7 @@ const acoes = () => {
 };
 function executa(a) {
   if (a === 'sair' && H.G && resultado(H.G).length) { paraFesta(); abrePodio(H.G); return muda(); }
-  if (a === 'sair') { H.G = null; H.menu = ''; H.brinde = ''; paraFesta(); globalThis.speechSynthesis?.cancel(); return muda(); }
+  if (a === 'sair') { H.G = null; H.menu = ''; H.brinde = ''; paraFesta(); calaVoz(); return muda(); }
   if (a === 'brinde') return dlgBrinde();
   if (a === 'qtd') { H.qtd = { 5: 8, 8: 10, 10: 15, 15: 5 }[H.qtd] || 8; return muda(); }
   if (a === 'temas') { H.G = null; H.menu = 'temas'; paraFesta(); return muda(); }
@@ -1030,7 +1032,7 @@ function dlgAjustes() {
   const u = H.log.at(-1);
   abre(`<h2>Ajustes</h2>
     <label>Nome<input id="festa" maxlength="30" value="${esc(H.festa)}" placeholder="Ex.: Família Souza" autocomplete="off"></label><p>Aparece no telão e no celular de todo mundo. Vazio, fica “${NOME}”.</p>
-    <div class="linha"><button class="${H.som ? '' : 'leve'}" data-x="som">Som ${H.som ? 'ligado' : 'desligado'}</button><button class="${H.mus ? '' : 'leve'}" data-x="mus">Música ${H.mus ? 'ligada' : 'desligada'}</button><button class="${H.voz ? '' : 'leve'}" data-x="voz">Voz ${H.voz ? 'ligada' : 'desligada'}</button>
+    <div class="linha"><button class="${H.som ? '' : 'leve'}" data-x="som">Som ${H.som ? 'ligado' : 'desligado'}</button><button class="${H.mus ? '' : 'leve'}" data-x="mus">Música ${H.mus ? 'ligada' : 'desligada'}</button>${temVoz ? `<button class="${H.voz ? '' : 'leve'}" data-x="voz">Narração ${H.voz ? 'ligada' : 'desligada'}</button>` : ''}
     <label class="lado">Volume da música<select id="vol">${[[0.15, 'Baixo'], [0.3, 'Médio'], [0.6, 'Alto']].map(([v, t]) => `<option value="${v}" ${v === H.vol ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="lado">Pedra do bingo a cada<select id="rit">${[5, 8, 12].map(n => `<option value="${n}" ${n === H.ritmo ? 'selected' : ''}>${n} segundos</option>`).join('')}</select></label></div>
     <h3>Perguntas da família</h3><p>Viram um tema próprio no quiz. Ficam guardadas só neste computador.</p>

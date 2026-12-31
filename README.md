@@ -55,7 +55,8 @@ O visual é o de um programa de quiz ao vivo, e cada jogo tem a sua cor de palco
 - Ritmo do cabo de guerra: `NOS` (as horas de puxar) e `FURIA` (os momentos de tocar sem parar), em `src/comum.js`.
 - Em aparelho lento, os desenhos da corrida e do cabo usam menos pontos sozinhos (`poupa`, em `src/arte.js`).
 - `src/cena.js`: o palco atrás de tudo (raios de luz, holofotes, ícones flutuando).
-- `src/festa.js`: sons, música de suspense, voz e confete, gerados na hora, e a trilha de fundo. Som, música, volume e voz se ajustam em Ajustes.
+- `src/festa.js`: sons, música de suspense e confete, gerados na hora, a trilha de fundo e a narração gravada. O som usa uma reserva grande e nunca fica em silêncio total, para não cortar em TV espelhada sem fio. Som, música, volume e narração se ajustam em Ajustes.
+- `scripts/voz`: as falas da narração (`falas.tsv`) e o programa que junta as gravações em `public/voz/narracao.mp3` e `src/voz.js` (`junta.py`). Sem gravações, o telão não narra.
 - `public/musica/trilha.mp3`: trilha de fundo original, composta por `scripts/trilha.py` com os instrumentos do FluidR3 (licença MIT). Só o telão baixa. Para usar outra música, troque o arquivo e acerte o começo e a duração da volta em `TRILHA`, em `src/festa.js`.
 - `COR` e `corDoPalco`, em `src/comum.js`: a cor de cada jogo e de cada tema do quiz.
 

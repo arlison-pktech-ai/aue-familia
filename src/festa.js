@@ -1,9 +1,9 @@
-// Sons, voz, confete e fogos.
+// Sons, narração, confete e fogos.
 import { calmo } from './cena.js';
 const CONFETE = ['#ffd21f', '#ff3d8f', '#22c8ff', '#5be04a', '#ff8a1f', '#b06bff', '#ffffff'];
-let ac, saida, chiado, ligado = true, voz = true, musicaLigada = true;
-export const somLigado = v => { ligado = v; if (!v) { globalThis.speechSynthesis?.cancel(); musica(0); trilha(0); } };
-export const vozLigada = v => { voz = v; if (!v) globalThis.speechSynthesis?.cancel(); };
+let ac, mestre, saida, chiado, ligado = true, voz = true, musicaLigada = true;
+export const somLigado = v => { ligado = v; if (!v) { calaVoz(); musica(0); trilha(0); } };
+export const vozLigada = v => { voz = v; if (!v) calaVoz(); };
 export const musicaVale = v => { musicaLigada = v; if (!v) { musica(0); trilha(0); } };
 
 // ---------- som: os efeitos são sintetizados na hora, sem arquivos
@@ -11,16 +11,25 @@ const pronto = () => {
   if (!ligado) return false;
   try {
     if (!ac) {
-      ac = new AudioContext();
-      saida = ac.createDynamicsCompressor(); saida.connect(ac.destination);
+      // reserva grande: com a menor, que é a de costume (10 ms), qualquer engasgo do computador vira corte no som, e espelhar a tela sem fio pesa bastante
+      ac = new AudioContext({ latencyHint: 0.2 });
+      // tudo passa por aqui: abaixo de 0,75 o som não muda; acima, o pico é arredondado em vez de estourar
+      mestre = ac.createGain(); mestre.gain.value = 0.5;
+      const forma = ac.createWaveShaper(); forma.curve = Float32Array.from({ length: 4097 }, (_, i) => { const x = i / 1024 - 2, a = Math.abs(x); return Math.sign(x) * (a < 0.75 ? a : 0.75 + 0.25 * Math.tanh((a - 0.75) / 0.25)); });
+      mestre.connect(forma).connect(ac.destination);
+      saida = ac.createDynamicsCompressor(); saida.connect(mestre);
       chiado = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = chiado.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      // um sopro que ninguém ouve (-60 dB): sem silêncio total entre um efeito e outro, a TV sem fio não fica desligando e religando o som
+      const vida = ac.createBufferSource(), v = ac.createGain(); vida.buffer = chiado; vida.loop = true; v.gain.value = 0.001; vida.connect(v).connect(mestre); vida.start();
     }
     if (ac.state !== 'running') { ac.resume(); return !!navigator.userActivation?.hasBeenActive; }
     return true;
   } catch { return false; }
 };
+/** Segundos entre mandar tocar e ouvir. Quem precisa cair no tempo certo começa esse tanto antes. */
+export const atraso = () => (ac ? Math.min(0.6, ac.outputLatency || ac.baseLatency || 0) : 0);
 /** Uma nota: frequência, começo em segundos, duração, timbre, volume e para onde a frequência escorrega. */
 const nota = (f, t, d, tipo = 'triangle', vol = 0.2, ate = 0) => {
   const o = ac.createOscillator(), g = ac.createGain(), a = ac.currentTime + 0.02 + t;
@@ -104,28 +113,57 @@ const buscaTrilha = async () => {
     const f = ac.createBufferSource(), g = ac.createGain();
     f.buffer = await ac.decodeAudioData(await r.arrayBuffer());
     f.loop = true; f.loopStart = TRILHA.ini; f.loopEnd = TRILHA.ini + TRILHA.volta;
-    g.gain.value = 0; f.connect(g).connect(ac.destination); f.start(0, TRILHA.ini);
+    g.gain.value = 0; f.connect(g).connect(mestre); f.start(0, TRILHA.ini);
     fundo = g; fundoVol = 0;
   } catch { fundoEspera = Date.now() + 30000; } // sem rede: tenta de novo mais tarde
   buscando = false;
 };
-/** Volume da trilha, de 0 a 1. Pode ser chamada o tempo todo: sobe devagar, sai depressa e abaixa enquanto a voz fala. */
+/** Volume da trilha, de 0 a 1. Pode ser chamada o tempo todo: sobe devagar, sai depressa e abaixa um pouco enquanto a voz fala. */
 export const trilha = v => {
   if (!ligado || !musicaLigada) v = 0;
   if (!fundo) { if (v && !buscando && Date.now() > fundoEspera && navigator.userActivation?.hasBeenActive !== false && pronto()) buscaTrilha(); return; }
-  if (v && globalThis.speechSynthesis?.speaking) v *= 0.35;
+  if (temVoz && !falas && v && voz && ac.state === 'running' && !buscandoVoz && Date.now() > falasEspera) buscaVoz();
+  if (v && falaAte && ac.currentTime < falaAte) v *= 0.5;
   if (v === fundoVol) return;
   if (v) pronto();
   fundo.gain.cancelScheduledValues(ac.currentTime);
-  fundo.gain.setTargetAtTime(v, ac.currentTime, v > fundoVol ? 0.5 : 0.12);
+  fundo.gain.setTargetAtTime(v, ac.currentTime, v > fundoVol ? 0.5 : v ? 0.2 : 0.12);
   fundoVol = v;
 };
 
-export const fala = t => {
-  if (!ligado || !voz || !('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(t); u.lang = 'pt-BR'; u.rate = 0.92;
-  speechSynthesis.speak(u);
+// ---------- narração: falas gravadas, todas num arquivo só (scripts/voz). Toca no mesmo caminho dos outros sons, e só o telão baixa.
+let VOZ = { url: '', t: {} }, temVoz = false;
+/** O telão entrega a lista de falas (voz.js); o celular nem chega a baixar. */
+export const usaVoz = v => { VOZ = v; temVoz = Object.keys(v.t).length > 0; return temVoz; };
+let falas, falasEspera = 0, buscandoVoz = false, falando = [], falaAte = 0;
+const buscaVoz = async () => {
+  buscandoVoz = true;
+  try {
+    const r = await fetch(VOZ.url);
+    if (!r.ok) throw new Error(r.status);
+    falas = await ac.decodeAudioData(await r.arrayBuffer());
+  } catch { falasEspera = Date.now() + 30000; }
+  buscandoVoz = false;
+};
+export const calaVoz = () => {
+  for (const { f, g } of falando) { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(0, ac.currentTime, 0.03); f.stop(ac.currentTime + 0.2); }
+  falando = []; falaAte = 0;
+};
+/** Diz uma ou mais falas em seguida. Um aviso que não é urgente espera a vez de outro: nenhuma frase é cortada no meio por qualquer coisa. */
+export const fala = (chaves, urgente = true) => {
+  if (!temVoz || !ligado || !voz || !pronto()) return;
+  if (!falas) { if (!buscandoVoz && Date.now() > falasEspera) buscaVoz(); return; }
+  if (!urgente && ac.currentTime < falaAte) return;
+  calaVoz();
+  let a = ac.currentTime + 0.03;
+  for (const k of [chaves].flat()) {
+    const [ini, dura] = VOZ.t[k] || [];
+    if (!dura) continue;
+    const f = ac.createBufferSource(), g = ac.createGain();
+    f.buffer = falas; g.gain.value = 1; f.connect(g).connect(mestre);
+    f.start(a, ini, dura); falando.push({ f, g }); a += dura + 0.06;
+  }
+  falaAte = a;
 };
 
 // ---------- confete e fogos: um laço só, que para sozinho quando não sobra nada na tela
