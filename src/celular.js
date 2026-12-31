@@ -356,13 +356,18 @@ function entra() {
 }
 /** Com o teclado aberto, rola só o bastante para o botão de enviar aparecer, sem esconder o campo. */
 function mostraBotao() {
-  const v = window.visualViewport, c = document.activeElement, b = c?.matches('input') && c.closest('form')?.querySelector('button:not([type])');
-  if (!v || !b) return;
+  const v = visualViewport, c = document.activeElement, b = c?.matches('input') && c.closest('form')?.querySelector('button:not([type])');
+  // se a página cabe inteira, não haveria para onde rolar: sobra embaixo o tanto que o teclado cobre
+  const tampa = b ? document.documentElement.clientHeight - v.height : 0;
+  $('app').style.paddingBottom = tampa > 120 ? `${tampa}px` : '';
+  if (!b || v.scale > 1.05) return;
   const desce = Math.min(b.getBoundingClientRect().bottom + 14 - v.offsetTop - v.height, c.getBoundingClientRect().top - v.offsetTop - 34);
   if (desce > 0) scrollBy({ top: desce, behavior: 'smooth' });
 }
-window.visualViewport?.addEventListener('resize', mostraBotao);
-document.addEventListener('focusin', () => setTimeout(mostraBotao, 350));
+if (window.visualViewport) {
+  visualViewport.addEventListener('resize', mostraBotao);
+  document.addEventListener('focusin', () => setTimeout(mostraBotao, 350));
+}
 document.addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target.id;
