@@ -884,6 +884,15 @@ const cabeInicio = p => {
   const l = [...ol.children].slice(0, -1), sobra = () => ol.scrollHeight > ol.clientHeight + 1;
   demais.textContent = ''; for (const li of l) li.hidden = false;
   aperta(ol, sobra, 0.74);
+  // pouca gente: a lista cresce para ser lida de longe, desde que nenhum nome seja cortado nem partido no meio da palavra
+  if (!ol.style.fontSize) {
+    const t = parseFloat(getComputedStyle(ol).fontSize), corta = () => sobra() || [...ol.querySelectorAll('.nm')].some(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight * 1.3);
+    ol.classList.add('mede');
+    let z = 1.35;
+    for (; z > 1.01; z -= 0.05) { ol.style.fontSize = `${t * z}px`; if (!corta()) break; }
+    if (z <= 1.01) ol.style.fontSize = '';
+    ol.classList.remove('mede');
+  }
   for (let n = l.length - 1; n > 0 && sobra(); n--) { l[n].hidden = true; demais.textContent = `e mais ${l.length - n}`; }
 };
 /** Cabeçalho: primeiro sai o endereço, depois a letra diminui, até o nome, o jogo e o código da sala caberem inteiros. */

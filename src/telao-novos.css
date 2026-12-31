@@ -4,6 +4,10 @@
 .inicio { grid-template-columns: 16.6em minmax(0, 1fr) 16.2em; gap: 1.2em; } .entrar .cartaz > div { padding: .7em .4em .8em; } .entrar .qr { width: 11.7em; } .entrar h2 { font-size: 1.6em; } .entrar .codigo { font-size: 2.2em; } .rank li { gap: .28em; padding-right: .7em; } .rank .pos { width: 1.2em; }
 .telao:not(.jogando) #topo { width: 16.2em; }
 .grade { gap: .8em; }
+/* em uma linha só, para o tênis ter espaço */ .jogo.lg[data-a=corrida] b { font-size: 1.8em; }
+.rank .mede .nm { overflow-wrap: normal; }
+/* tela mais alta que a da TV (MacBook em tela cheia, 16:10): a altura a mais vai para os desenhos e as letras das cartas */
+@media (max-aspect-ratio: 17/10) and (min-width: 901px) { .jogo .ic { max-height: 6.2em; } .jogo.gd .ic { max-height: 13em; } .jogo.gd b { font-size: 5em; } .jogo.gd small { font-size: 1.45em; } .jogo.lg:not([data-a=corrida]) b { font-size: 2.15em; } .grade:not(.tres) .jogo:not(.gd, .lg) small { font-size: .96em; } }
 /* quatro linhas de temas: nome comprido em uma linha só, para sobrar lugar para o ícone */ .tres.quatro .jogo b { font-size: 1.55em; } .tres.quatro .jogo { padding-block: .5em .7em; }
 .grade:not(.tres) .jogo:not(.gd, .lg) { padding: .45em .3em .75em; } .grade:not(.tres) .jogo:not(.gd, .lg) small { font-size: .84em; line-height: 1.12; } .grade:not(.tres) .jogo:not(.gd, .lg) b { line-height: .95; text-wrap: balance; }
 

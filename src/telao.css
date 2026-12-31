@@ -17,8 +17,9 @@
 .telao:not(.jogando) #topo .semrede { order: 9; flex: 1 1 100%; text-align: center; }
 .jogando #topo :is([data-d=ajustes], [data-d=pessoas]) { display: none; }
 
-#palco { display: grid; padding: 1.3em 1.6em .9em; overflow: hidden; } .telao:not(.jogando) #palco { padding: 1.4em 1.5em; }
-#pe { display: flex; align-items: center; gap: 1.4em; padding: 0 1.6em 1em; z-index: 2; } #pe:has(> :nth-child(1):empty):has(> :nth-child(2):empty) { display: none; }
+/* linha fixa: na abertura o cabeçalho sai do fluxo e, sem isto, o palco cairia na linha que só tem a altura do conteúdo */
+#palco { grid-row: 2; display: grid; padding: 1.3em 1.6em .9em; overflow: hidden; } .telao:not(.jogando) #palco { padding: 1.4em 1.5em; }
+#pe { grid-row: 3; display: flex; align-items: center; gap: 1.4em; padding: 0 1.6em 1em; z-index: 2; } #pe:has(> :nth-child(1):empty):has(> :nth-child(2):empty) { display: none; }
 #acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: .7em; margin: 0 auto; } #acoes button { font-size: 1.15em; } #acoes [data-a^=falou] { font-size: .95em; padding: .45em .8em; }
 #turma { flex: 1; display: flex; align-items: center; gap: .55em; } #turma:empty { display: none; } #turma:not(:empty) + #acoes { margin: 0; flex: none; } #turma:not(:empty) + #acoes button { font-size: .95em; }
 #turma > b { flex: none; font: 400 1.7em/1 var(--disp); text-shadow: var(--contorno); margin-right: .2em; } #turma .av { font-size: 1.45em; opacity: .42; filter: grayscale(.8); transition: opacity .2s, filter .2s; } #turma .foi { opacity: 1; filter: none; animation: pula .5s; box-shadow: 0 0 0 .13em #fff; }
