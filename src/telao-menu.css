@@ -1,0 +1,46 @@
+/* Abertura do telão: à esquerda o nome e o convite para entrar; à direita os jogos em cartas deitadas e, embaixo deles, a faixa do ranking.
+   Vem antes de telao.css, que ajusta para os jogos as peças comuns daqui (letreiro, listas e cartas). */
+.telao:not(.jogando) { --ent: clamp(1em, 100dvh / 44, 1.26em); } .telao:not(.jogando) #palco { padding: 1.4em 1.5em; }
+.inicio { display: grid; grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); gap: 1.4em; min-height: 0; }
+
+/* os três botões de quem organiza ficam embaixo do convite, na mesma largura */
+.telao:not(.jogando) #topo { position: absolute; left: 1.5em; bottom: 1.4em; width: calc(16.6 * var(--ent)); height: auto; padding: 0; gap: .5em; background: none; box-shadow: none; } .telao:not(.jogando) #topo :is(.logo, .info) { display: none; }
+.telao:not(.jogando) #topo button { flex: 1 1 auto; justify-content: center; gap: .35em; padding: .5em .3em .6em; font-size: calc(.8 * var(--ent)); white-space: nowrap; } .telao:not(.jogando) #topo .ic { width: 1.35em; height: 1.35em; }
+.telao:not(.jogando) #topo .semrede { position: fixed; left: 1em; top: 1em; }
+
+.entrar { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .7em; width: 16.6em; min-height: 0; padding-bottom: 3.1em; font-size: var(--ent); } .entrar .marcao { align-self: center; align-content: center; font-size: min(5.2em, calc(31em / var(--c))); animation: balanca 5s ease-in-out infinite; } .entrar h1 { display: grid; font-size: 1em; min-height: 0; }
+.cartaz { position: relative; padding: 1.55em; background: linear-gradient(#ffe04a, #ff9d00); border: .22em solid var(--tinta); border-radius: 2em; box-shadow: 0 .45em 0 var(--tinta); }
+.cartaz::before, .cartaz::after { content: ''; position: absolute; inset: .18em; border: 1.2em solid transparent; border-image: url(/luz-a.svg) 20 round; animation: acende 1s infinite; } .cartaz::after { border-image-source: url(/luz-b.svg); animation-delay: -.5s; }
+.cartaz > div { position: relative; z-index: 1; background: #fff; color: var(--tinta); border: .18em solid var(--tinta); border-radius: 1.05em; }
+.entrar .cartaz > div { padding: .7em .4em .8em; text-align: center; display: grid; gap: .45em; justify-items: center; } .entrar h2 { font-size: 1.6em; } .entrar p { font-size: .9em; line-height: 1.3; } .entrar p b { font-weight: 800; white-space: nowrap; font-size: min(1.05em, calc(22em / var(--h, 20))); } .qr { width: 11.7em; } .qr svg { display: block; width: 100%; height: auto; }
+.codigo { display: flex; gap: .16em; } .entrar .codigo { font-size: 2.2em; line-height: 1; } .codigo i { font: 400 1em/1.25 var(--disp); width: 1.2em; text-align: center; color: #fff; background: linear-gradient(var(--g1), var(--g2)); border: .07em solid var(--tinta); border-radius: .25em; box-shadow: 0 .08em 0 var(--tinta); }
+
+/* ---------- jogos: quatro colunas. O Quiz vale quatro cartas ---------- */
+.lado-jogos { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: .9em; min-height: 0; }
+.menu { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; } .grade { grid-row: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .9em; min-height: 0; }
+.tit { display: flex; gap: .8em; align-items: center; margin-bottom: 1em; } .tit h2 { flex: 1; font-size: 2.6em; text-shadow: var(--contorno); } .menu .tit { margin-bottom: .6em; }
+.telao .jogo { position: relative; overflow: hidden; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: .15em; padding: .5em .4em .8em; color: var(--txtc, #fff); font-size: 1em; text-align: center; background: linear-gradient(165deg, var(--g1), var(--g2) 95%); border: .24em solid var(--tinta); border-radius: 1.5em; box-shadow: inset 0 -.5em 0 rgb(27 6 64 / .28), inset 0 .2em 0 rgb(255 255 255 / .55), 0 .35em 0 var(--tinta); transition: transform .16s cubic-bezier(.2, 1.6, .4, 1); }
+.jogo::before { content: ''; position: absolute; left: 50%; top: 40%; width: 40em; height: 40em; margin: -20em; background: repeating-conic-gradient(rgb(255 255 255 / .16) 0 11deg, transparent 11deg 22deg); border-radius: 50%; }
+.jogo > * { position: relative; } .jogo i { align-self: stretch; width: 100%; min-height: 0; } .jogo .ic { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; max-height: 6em; color: #fff; filter: drop-shadow(0 .22em 0 rgb(27 6 64 / .45)); }
+.jogo b { font: 400 1.72em/1.02 var(--disp); text-shadow: var(--contorno); color: #fff; overflow-wrap: anywhere; } .jogo small { font: 600 .98em/1.15 var(--txt); text-shadow: 0 .09em 0 rgb(27 6 64 / .55); }
+.jogo.gd { grid-area: span 2 / span 2; padding-bottom: 1.4em; } .jogo.gd .ic { max-height: 12em; animation: pulsa 1.6s ease-in-out infinite; } .jogo.gd b { font-size: 5em; } .jogo.gd small { font-size: 1.42em; }
+.jogo:hover { transform: scale(1.04) rotate(-1deg); z-index: 2; } .jogo:hover .ic { animation: balanca .4s 3; }
+.jogo[data-cor=amarelo] small { color: var(--tinta); text-shadow: none; font-weight: 700; }
+.temas .jogo:first-child { grid-column: span var(--larga); }
+.nova .jogo { animation: brota .45s backwards; animation-delay: calc(var(--n) * 45ms); }
+.dica { grid-row: 3; margin-top: .7em; text-align: center; text-shadow: 0 .1em 0 rgb(27 6 64 / .6); }
+
+/* ---------- faixa de baixo: a carta do pódio geral abre a lista de quem está jogando ---------- */
+.rank { grid-column: 1 / -1; display: grid; grid-template-columns: calc((100% - 2.7em) / 4) minmax(0, 1fr); height: var(--alt, 7em); min-height: 0; background: rgb(27 6 64 / .5); border-radius: 1.5em; box-shadow: 0 .35em 0 rgb(27 6 64 / .5); }
+.rank .jogo :is(small, br) { display: none; } .rank .jogo { padding-top: .35em; }
+.rank ol { display: grid; grid-template-columns: repeat(var(--col, 3), minmax(0, 1fr)); align-content: space-evenly; gap: .4em .5em; min-height: 0; overflow: hidden; padding: .5em .8em; }
+.rank li, .linhas li, .resto li, .ganhos li { position: relative; display: flex; align-items: center; gap: .5em; padding: .3em .9em .3em .35em; font: 400 1.3em/1.2 var(--disp); color: var(--tinta); background: #fff; border: .14em solid var(--tinta); border-radius: 99px; box-shadow: 0 .16em 0 var(--tinta); }
+.rank li { gap: .3em; min-width: 0; padding-block: .2em; padding-right: .7em; } .rank .nm { flex: 1; min-width: 0; } :is(.rank, .resto) .nm.lg { font-size: .8em; line-height: 1; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .rank .mede .nm.lg { display: block; overflow-wrap: normal; }
+.rank .duas li:not(.demais) { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: .35em; padding-block: .12em; line-height: 1.1; } .rank .duas :is(.pos, .av) { grid-row: span 2; } .rank .duas .av { font-size: 1.02em; align-self: center; } .rank .duas .pos { align-self: center; } .rank .sem li b { display: none; } .rank .duas .nm { display: block; font-size: 1em; line-height: 1.15; white-space: nowrap; text-overflow: ellipsis; } .rank .duas li b { font-size: .84em; line-height: 1; color: #6a35c9; } .rank .duas .um b { color: inherit; }
+.rank .demais { justify-content: center; padding: .3em; background: none; border-color: transparent; box-shadow: none; color: #fff; text-shadow: var(--contorno); } .rank .demais:empty, .rank [hidden] { display: none; } .rank li b { font-weight: 400; } .rank .pos { width: 1.2em; text-align: center; flex: none; opacity: .6; } .rank .um { background: linear-gradient(#ffe95a, var(--sol)); } .rank .um .pos { opacity: 1; } .rank .fora { opacity: .55; } .rank .av { font-size: .84em; }
+.rank .vazio { grid-column: 1 / -1; justify-content: center; padding: 0; font-size: 1.8em; background: none; border: 0; box-shadow: none; color: #fff; text-shadow: var(--contorno); }
+
+@media (max-width: 900px) {
+  .telao:not(.jogando) { --ent: 1em; } .telao:not(.jogando) #topo { position: static; width: auto; padding: 1.2em 1.2em 0; }
+  .inicio, .lado-jogos { grid-template: none / minmax(0, 1fr); } .lado-jogos { order: -1; } .entrar { width: auto; padding: 0; justify-items: center; } .grade { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 9em; } .rank { height: auto; grid-template-columns: minmax(0, 1fr); } .rank .jogo { height: 8em; } .rank ol { --col: 1 !important; }
+}

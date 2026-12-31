@@ -1,4 +1,5 @@
 import './estilo.css';
+import './telao-menu.css';
 import './telao.css';
 import './telao-novos.css';
 import qrcode from 'qrcode-generator';
@@ -783,10 +784,10 @@ const ARVORE = [['#16833b', [[0.5, 0.1], [0.3, 0.38], [0.7, 0.38], [0.5, 0.1]]],
 // ---------- menu e ações: a mesma lista vira botão no telão e no celular que tem o controle
 // o último campo é o tamanho do cartão na abertura: gd ocupa quatro casas, lg ocupa duas
 const MENU = [
-  ['temas', 'quiz', 'Quiz', 'Perguntas rápidas e aposta no final', 1, 'gd'], ['corrida', 'corrida', 'Corrida dos bichos', 'Desvie, pule e chegue primeiro', 1, 'lg'], ['bomba', 'bombinha', 'Bomba-relógio', 'Responda e passe', 2],
+  ['temas', 'quiz', 'Quiz', 'Perguntas rápidas e aposta no final', 1, 'gd'], ['corrida', 'corrida', 'Corrida', 'Desvie, pule e corra', 1], ['bomba', 'bombinha', 'Bomba-relógio', 'Responda e passe', 2],
   ['cabo', 'cabo', 'Cabo de guerra', 'No ritmo', 2], ['impostor', 'impostor', 'Impostor', 'Quem não sabe?', 3], ['mimica', 'mimica', 'Imagem e ação', 'Em times', 4],
   ['bingo', 'bingo', 'Bingo', 'Cartela no celular', 1], ['desenho', 'desenho', 'Desenho', 'Adivinhe', 2], ['stop', 'stop', 'Stop', 'Uma letra só', 2],
-  ['mosca', 'mosca', 'Na mosca', 'O mais perto', 1], ['quem', 'quem', 'Quem é?', 'Vote em alguém', 2], ['loteria', 'loteria', 'Loteria', '6 números', 1], ['podio', 'podio', 'Pódio geral', 'A soma de todos os jogos', 1, 'lg'], ['virada', 'virada', 'Virada', 'Contagem até meia-noite', 0, 'lg'],
+  ['mosca', 'mosca', 'Na mosca', 'O mais perto', 1], ['quem', 'quem', 'Quem é?', 'Vote em alguém', 2], ['loteria', 'loteria', 'Loteria', '6 números', 1], ['podio', 'podio', 'Pódio geral', 'A soma de todos os jogos', 1], ['virada', 'virada', 'Virada', 'Até a meia-noite', 0],
 ];
 const temas = () => {
   const l = TEMAS.map((t, i) => ({ id: 'tema:' + i, ...t }));
@@ -834,13 +835,16 @@ const topo = () => {
 };
 const cartao = (id, cor, icone, nome, sub, n, tam = '') => `<button class="jogo ${tam}" data-a="${id}" data-cor="${cor}" style="--n:${n}"><i>${ic(icone)}</i><span><b>${esc(nome)}</b><br><small>${sub}</small></span></button>`;
 const inicio = () => {
-  const l = ordem(), t = H.menu === 'temas';
-  const jogosHtml = t
-    ? `<div class="tit"><h2>Escolha o tema</h2><button class="leve" data-a="qtd">${H.qtd} perguntas</button><button class="leve" data-a="sair">Voltar</button></div><div class="grade tres ${temas().length % 3 === 2 ? 'oito' : ''} ${temas().length > 9 ? 'quatro' : ''}">${temas().map((x, i) => cartao(x.id, COR[x.e], x.e, x.nome, `${x.q.length + x.v.length} ${x.q.length + x.v.length === 1 ? 'pergunta' : 'perguntas'}`, i)).join('')}</div>${H.minhas.length ? '' : '<p class="dica">Dica: em Ajustes, dá para criar perguntas sobre a própria família.</p>'}`
-    : `<div class="grade">${MENU.map(([id, e, n, d, , tam], i) => cartao(id, COR[id], e, n, d, i, tam)).join('')}</div>`;
+  const l = ordem(), t = H.menu === 'temas', carta = ([id, e, n, d, , tam], i) => cartao(id, COR[id], e, n, d, i, tam), geral = MENU.findIndex(m => m[0] === 'podio');
+  let html;
+  if (t) {
+    // o primeiro tema se alarga para a última linha fechar certinha
+    const l = temas(), larga = 4 * Math.ceil(l.length / 4) - l.length + 1;
+    html = `<div class="tit"><h2>Escolha o tema</h2><button class="leve" data-a="qtd">${H.qtd} perguntas</button><button class="leve" data-a="sair">Voltar</button></div><div class="grade temas" style="--larga:${larga}">${l.map((x, i) => cartao(x.id, COR[x.e], x.e, x.nome, `${x.q.length + x.v.length} ${x.q.length + x.v.length === 1 ? 'pergunta' : 'perguntas'}`, i)).join('')}</div>${H.minhas.length ? '' : '<p class="dica">Dica: em Ajustes, dá para criar perguntas sobre a própria família.</p>'}`;
+  } else html = `<div class="grade">${MENU.map((m, i) => (i === geral ? '' : carta(m, i))).join('')}</div>`;
   return `<div class="inicio"><section class="entrar"><h1>${letreiro(H.festa)}</h1><div class="cartaz"><div><h2>Aponte a câmera e entre!</h2><div class="qr">${qr(link())}</div><p style="--h:${location.host.length}">ou digite a sala em<br><b>${esc(location.host)}</b></p><p class="codigo" aria-label="Sala ${H.sala}">${[...H.sala].map(x => `<i>${x}</i>`).join('')}</p></div></div></section>
-    <section class="menu">${jogosHtml}</section>
-    <section class="rank"><h2>${ic('trofeu', 'fig')}Ranking</h2><ol>${l.map(p => `<li class="${p.x && lugar(p) === 1 ? 'um' : ''} ${vivo(p) ? '' : 'fora'}"><span class="pos">${p.x ? lugar(p) + 'º' : '·'}</span>${pessoa(p)}<b>${fmt(p.x)}</b></li>`).join('') || '<li class="vazio">Quem entrar aparece aqui</li>'}<li class="demais"></li></ol></section></div>`;
+    <div class="lado-jogos"><section class="menu">${html}</section>
+    <section class="rank" style="--alt:${l.length > 12 ? 9.4 : l.length > 8 ? 8.2 : 7.3}em">${carta(MENU[geral], geral)}<ol aria-label="Ranking">${l.map(p => `<li class="${p.x && lugar(p) === 1 ? 'um' : ''} ${vivo(p) ? '' : 'fora'}"><span class="pos">${p.x ? lugar(p) + 'º' : '·'}</span>${pessoa(p)}<b>${fmt(p.x)}</b></li>`).join('') || '<li class="vazio">Quem entrar aparece aqui</li>'}<li class="demais"></li></ol></section></div></div>`;
 };
 
 // ---------- troca de cena: a cortina cobre a tela, a página muda por baixo e a cortina sai
@@ -876,23 +880,21 @@ const aperta = (el, sobra, min = 0.5) => {
   const t = parseFloat(getComputedStyle(el).fontSize);
   for (let z = 0.96; z >= min && sobra(); z -= 0.04) el.style.fontSize = `${t * z}px`;
 };
-/** Abertura: o nome encolhe para o painel do QR code caber inteiro, e a lista de pessoas encolhe e depois resume quem ficou de fora. */
+/** Jeitos de arrumar a faixa do ranking, da maior letra para a menor: colunas, tamanho e onde vão os pontos (ao lado do nome, embaixo ou, com muita gente, só no pódio). */
+const FAIXA = [1.7, 1.55, 1.4, 1.3, 1.2, 1.1, 1.02, 0.95, 0.88, 0.8, 0.74].flatMap(z => ['', 'duas', 'sem'].flatMap(q => [2, 3, 4, 5].map(c => [c, z, q])));
+/** Abertura: o nome encolhe para o painel do QR code caber inteiro, e a faixa do ranking usa a maior letra em que cabe todo mundo; se nem na menor couber, resume quem ficou de fora. */
 const cabeInicio = p => {
-  const col = p.querySelector('.entrar'), carta = col.querySelector('.cartaz'), h1 = col.querySelector('h1'), nome = h1.firstElementChild, ol = p.querySelector('.rank ol'), demais = ol.lastElementChild;
-  aperta(carta, () => carta.offsetHeight > col.clientHeight * 0.8, 0.6);
+  const h1 = p.querySelector('.entrar h1'), nome = h1.firstElementChild, ol = p.querySelector('.rank ol'), demais = ol.lastElementChild;
   aperta(nome, () => nome.offsetHeight > h1.clientHeight || nome.scrollWidth > h1.clientWidth + 1, 0.3);
   const l = [...ol.children].slice(0, -1), sobra = () => ol.scrollHeight > ol.clientHeight + 1;
+  const partido = li => { const e = li.querySelector('.nm'); return e && (e.scrollWidth > e.clientWidth + 1 || e.offsetHeight > parseFloat(getComputedStyle(e).fontSize) * 2.4); };
   demais.textContent = ''; for (const li of l) li.hidden = false;
-  aperta(ol, sobra, 0.74);
-  // pouca gente: a lista cresce para ser lida de longe, desde que nenhum nome seja cortado nem partido no meio da palavra
-  if (!ol.style.fontSize) {
-    const t = parseFloat(getComputedStyle(ol).fontSize), corta = () => sobra() || [...ol.querySelectorAll('.nm')].some(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight * 1.3);
-    ol.classList.add('mede');
-    let z = 1.35;
-    for (; z > 1.01; z -= 0.05) { ol.style.fontSize = `${t * z}px`; if (!corta()) break; }
-    if (z <= 1.01) ol.style.fontSize = '';
-    ol.classList.remove('mede');
-  }
+  const poe = ([c, z, q]) => { ol.style.setProperty('--col', c); ol.style.fontSize = `${z / 1.3}em`; ol.classList.toggle('duas', q === 'duas'); ol.classList.toggle('sem', q === 'sem'); };
+  // com a classe "mede" o nome não é cortado nem partido no meio da palavra; quem não cabe nem na menor letra fica de fora da conta
+  ol.classList.add('mede'); poe([4, 0.8, 'duas']);
+  const conta = l.filter(li => !partido(li)), bom = FAIXA.find(f => { if (f[2] === 'sem' && l.length < 13) return false; poe(f); return !sobra() && !conta.some(partido); });
+  ol.classList.remove('mede');
+  if (!bom) poe([5, 0.8, 'sem']);
   for (let n = l.length - 1; n > 0 && sobra(); n--) { l[n].hidden = true; demais.textContent = `e mais ${l.length - n}`; }
 };
 /** Cabeçalho: primeiro sai o endereço, depois a letra diminui, até o nome, o jogo e o código da sala caberem inteiros. */

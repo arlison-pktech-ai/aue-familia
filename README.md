@@ -48,7 +48,7 @@ trocados por `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`.
 
 O visual é o de um programa de quiz ao vivo, e cada jogo tem a sua cor de palco:
 
-- `src/estilo.css`: base comum, com as cores (`[data-cor=…]`), botões, carinhas e animações. `src/telao.css` e `src/celular.css` têm o que é de cada tela.
+- `src/estilo.css`: base comum, com as cores (`[data-cor=…]`), botões, carinhas e animações. `src/telao-menu.css` é a abertura do telão. `src/telao.css` e `src/celular.css` têm o que é de cada tela.
 - `src/telao-novos.js` e `src/celular-novos.js` (com os `.css` de mesmo nome): corrida, bomba, cabo de guerra e impostor. Os pedidos da bomba ficam em `PEDIDOS`, em `src/conteudo.js`.
 - `src/corrida.js`: a pista e a física da corrida, iguais na TV e no celular. `src/corrida-tv.js` e `src/corrida-cel.js` só desenham; `src/cabo-tv.js` e `src/cabo-cel.js` fazem o mesmo para o cabo de guerra. Os bichos, os cenários e a torcida ficam em `src/arte.js`.
 - `src/gestos.js`: o controle da corrida. A tela inteira do celular lê os dedos: tocar corre, deslizar para os lados desvia, deslizar para cima pula. No computador valem as setas e a barra de espaço.

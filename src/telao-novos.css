@@ -1,16 +1,5 @@
 /* Telão dos jogos de movimento. Tudo que se mexe usa só transform e opacity, para não pesar na TV. */
 
-/* ---------- abertura com mais jogos: cartas em pé, cinco por linha ---------- */
-.inicio { grid-template-columns: 16.6em minmax(0, 1fr) 16.2em; gap: 1.2em; } .entrar .cartaz > div { padding: .7em .4em .8em; } .entrar .qr { width: 11.7em; } .entrar h2 { font-size: 1.6em; } .entrar .codigo { font-size: 2.2em; } .rank li { gap: .28em; padding-right: .7em; } .rank .pos { width: 1.2em; }
-.telao:not(.jogando) #topo { width: 16.2em; }
-.grade { gap: .8em; }
-/* em uma linha só, para o tênis ter espaço */ .jogo.lg[data-a=corrida] b { font-size: 1.8em; }
-.rank .mede .nm { overflow-wrap: normal; }
-/* tela mais alta que a da TV (MacBook em tela cheia, 16:10): a altura a mais vai para os desenhos e as letras das cartas */
-@media (max-aspect-ratio: 17/10) and (min-width: 901px) { .jogo .ic { max-height: 6.2em; } .jogo.gd .ic { max-height: 13em; } .jogo.gd b { font-size: 5em; } .jogo.gd small { font-size: 1.45em; } .jogo.lg:not([data-a=corrida]) b { font-size: 2.15em; } .grade:not(.tres) .jogo:not(.gd, .lg) small { font-size: .96em; } }
-/* quatro linhas de temas: nome comprido em uma linha só, para sobrar lugar para o ícone */ .tres.quatro .jogo b { font-size: 1.55em; } .tres.quatro .jogo { padding-block: .5em .7em; }
-.grade:not(.tres) .jogo:not(.gd, .lg) { padding: .45em .3em .75em; } .grade:not(.tres) .jogo:not(.gd, .lg) small { font-size: .84em; line-height: 1.12; } .grade:not(.tres) .jogo:not(.gd, .lg) b { line-height: .95; text-wrap: balance; }
-
 /* ---------- corrida ---------- */
 .corrida { position: relative; min-height: 0; overflow: hidden; border: .3em solid var(--tinta); border-radius: 1.6em; background: #8fdcff; box-shadow: 0 .4em 0 var(--tinta); } .corrida canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .narra { position: absolute; z-index: 3; left: 7em; right: 1em; top: 1.45em; text-align: center; font: 400 2.5em/1.1 var(--disp); color: var(--sol); text-shadow: var(--contorno); }
@@ -44,7 +33,7 @@
 .telao .seis { grid-template-columns: repeat(3, 1fr); gap: 1em; width: min(100%, 66em); } .seis .op { min-height: 3.1em; padding: .35em .8em .55em .6em; font-size: 1.95em; } .seis .op > span { text-align: center; } .nova .seis .op { animation: brota .35s backwards; }
 .chute .duo h2 { font-size: 3.6em; max-width: 13em; text-align: left; text-shadow: var(--contorno); } .chute .duo .av { font-size: 5em; } .chute .anel { font-size: 6.6em; } .fimimp .era { font-size: 7em; } .fimimp .quemera { display: flex; align-items: center; gap: 1em; } .quemera .av { font-size: 3.2em; } .quemera p { font: 400 2.5em/1.2 var(--disp); text-shadow: var(--contorno); } .quemera b { font-weight: 400; color: var(--sol); } .ganhos2 { display: flex; flex-wrap: wrap; justify-content: center; gap: .8em; max-width: 68em; } .ganhos2 > span { display: flex; align-items: center; gap: .5em; padding: .3em 1em .3em .4em; font: 400 1.5em/1.2 var(--disp); color: var(--tinta); background: #fff; border: .14em solid var(--tinta); border-radius: 99px; } .ganhos2 b { font-weight: 400; color: #0a8f48; }
 
-@media (max-width: 900px) { .corrida { height: 34em; } .torre { width: 9em; } .largando p { width: 6em; } .largando .cartaz > div { grid-template-columns: 1fr 1fr; } .roda { height: 38em; margin: 1em; } .centro2 { width: 22em; } .centro2 b { font-size: 2.6em; } .lugar { width: 7em; margin-left: -3.5em; } .mcfg.um { grid-template-columns: minmax(0, 1fr); justify-items: center; } .cabo { height: 32em; } .placar2 { gap: .6em; } .placar2 span { display: none; } .telao .seis { grid-template-columns: 1fr; } .inicio { grid-template-columns: minmax(0, 1fr); } .grade:not(.tres) { grid-template-columns: repeat(3, 1fr); } .telao:not(.jogando) #topo { width: auto; } }
+@media (max-width: 900px) { .corrida { height: 34em; } .torre { width: 9em; } .largando p { width: 6em; } .largando .cartaz > div { grid-template-columns: 1fr 1fr; } .roda { height: 38em; margin: 1em; } .centro2 { width: 22em; } .centro2 b { font-size: 2.6em; } .lugar { width: 7em; margin-left: -3.5em; } .mcfg.um { grid-template-columns: minmax(0, 1fr); justify-items: center; } .cabo { height: 32em; } .placar2 { gap: .6em; } .placar2 span { display: none; } .telao .seis { grid-template-columns: 1fr; } }
 @keyframes brota2 { from { transform: translateY(-50%) scale(0); opacity: 0; } 65% { transform: translateY(-50%) scale(1.12); opacity: 1; } }
 @keyframes batebomba { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.13) rotate(4deg); } }
 @keyframes faisca { 50% { transform: scale(1.35) rotate(25deg); } }
