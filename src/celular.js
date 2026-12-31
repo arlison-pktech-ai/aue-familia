@@ -22,7 +22,7 @@ const EU = publico(P.id);
 const limpa = s => String(s || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 const sala = limpa(URLP.get('s'));
 
-let S = null, fim = 0, rede, pedindo = 0, ultimo = 0, resp = {};
+let S = null, fim = 0, rede, pedindo = 0, falhou = false, sumida = false, ultimo = 0, resp = {};
 const eu = () => S?.pl.find(p => p.i === EU);
 const nome = i => S.pl.find(p => p.i === i)?.n || '';
 const lugar = () => 1 + S.pl.filter(p => p.x > eu().x).length;
@@ -33,9 +33,11 @@ const aviso = t => { const m = $('msg'); if (m) m.textContent = t; };
 const abertura = () => `<section class="capa"><h1>${letreiro()}</h1><p class="sub">O show de jogos da família</p></section>
   <form class="cartao" id="fs"><h2>Entrar numa sala</h2><label>Código que está no telão<input id="cod" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" class="cod" placeholder="ABCD"></label><button>Entrar</button></form>
   <div class="cartao"><h2>Vai mostrar na TV?</h2><p>Abra o telão no computador ligado à TV ou ao projetor. A família entra pelo QR code.</p><a class="botao leve" href="/telao">Abrir o telão</a></div>`;
-const capa = () => `<h1>${letreiro(S.festa)}</h1><p class="sub">Sala <b>${sala}</b></p>`;
-const ficha = () => `<section class="capa" id="capa"></section>
-  <form class="cartao" id="fn"><div id="meuav">${medalha(P.e)}</div><label>Seu nome<input id="nome" maxlength="16" autocomplete="off" value="${esc(P.n)}"></label><fieldset><legend>Escolha seu personagem</legend><div class="avs">${AVATARES.map(a => `<button type="button" data-av="${a}" aria-label="${a}" aria-pressed="${a === P.e}">${medalha(a)}</button>`).join('')}</div></fieldset><button>Entrar no jogo</button></form>`;
+const capa = () => `<h1>${S ? letreiro(S.festa) : ''}</h1><p class="sub">sala<b>${sala}</b></p>`;
+// o botão vem logo abaixo do nome, antes dos personagens: com o teclado aberto, os dois ficam à vista
+const ficha = () => `<section class="capa deitada" id="capa"></section>
+  <form class="cartao" id="fn"><div class="quem-sou"><div id="meuav">${medalha(P.e)}</div><label>Seu nome<input id="nome" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="go" value="${esc(P.n)}"></label></div><button>Entrar no jogo</button><div id="outro"></div><fieldset><legend>Escolha seu personagem</legend><div class="avs">${AVATARES.map(a => `<button type="button" data-av="${a}" aria-label="${a}" aria-pressed="${a === P.e}">${medalha(a)}</button>`).join('')}</div></fieldset></form>`;
+const outro = () => (falhou ? '<p>Não deu para entrar. Toque no botão de novo.</p>' : sumida && !S ? `<p>Não encontrei a sala ${sala}. Confira o código e se o telão está aberto.</p><a class="botao leve" href="/">Digitar outro código</a>` : '');
 const espera = (t, extra = '', icone = '') => `<div class="centro">${icone ? estouro(ic(icone)) : ''}<h2>${esc(t)}</h2>${extra}</div>`;
 const pontinhos = '<div class="pontinhos" aria-hidden="true"><i></i><i></i><i></i></div>';
 
@@ -285,9 +287,9 @@ const vira = k => { if (k === momento) return; momento = k; document.body.classL
 function pinta() {
   if (!eu()) enfeita(['?', 'estrela', '?', 'trofeu'], 7);
   if (!sala) { poe($('app'), abertura()); return; }
-  if (!S) { poe($('app'), espera(`Procurando a sala ${sala}…`, '<p id="msg"></p><a class="botao leve" href="/">Digitar outro código</a>')); return; }
   const u = eu();
-  document.title = S.festa || NOME;
+  document.title = S?.festa || NOME;
+  if (u && P.sala !== sala) { P.sala = sala; salva(); }
   poe($('cab'), u ? `${marca(S.festa)}<span class="quem">${medalha(u.e)}<span class="nm">${esc(u.n)}</span></span><b id="meup"></b>` : '');
   const pts = $('meup');
   if (pts && pts.dataset.ate !== String(u.x)) { pts.dataset.de = pts.dataset.ate ?? u.x; pts.dataset.ate = u.x; delete pts.dataset.ok; pts.className = ''; void pts.offsetWidth; pts.className = 'pula'; conta(); }
@@ -298,9 +300,12 @@ function pinta() {
   $('ctl').hidden = !manda;
   if (manda) poe($('ctl'), `<details open><summary>${ic('controle')} Você está no controle</summary><div>${S.ac.map(([id, l, p, i]) => `<button class="${p ? '' : 'leve'}" data-cmd="${esc(id)}">${ic(i)}${esc(l)}</button>`).join('')}</div></details>`);
   if (!u) {
-    if (Date.now() - pedindo < 4000) poe($('app'), espera('Entrando no jogo…'));
-    // a ficha muda conforme a pessoa digita: recriá-la tiraria o foco e fecharia o teclado
+    if (pedindo) poe($('app'), espera('Entrando no jogo…'));
+    // quem já está na sala só recarregou a página
+    else if (!S && P.sala === sala) poe($('app'), espera('Voltando ao jogo…', '<div id="outro"></div>'));
+    // a ficha aparece antes mesmo de o telão responder, e não é recriada enquanto a pessoa digita: isso tiraria o foco e fecharia o teclado
     else { if (!$('fn')) poe($('app'), ficha()); poe($('capa'), capa()); }
+    if ($('outro')) poe($('outro'), outro());
     return;
   }
   const t = telas[S.m];
@@ -337,12 +342,32 @@ document.addEventListener('click', e => {
   if (d.av) { P.e = d.av; salva(); poe($('meuav'), medalha(P.e)); for (const x of b.parentNode.children) x.setAttribute('aria-pressed', x === b); return; }
   if (S?.g && eu()) telas[S.m]?.clica?.(S.g, d, b);
 });
-document.addEventListener('input', e => { if (e.target.id === 'nome') P.n = e.target.value; });
+document.addEventListener('input', e => { if (e.target.id === 'nome') { P.n = e.target.value; salva(); } });
+/** Pede para entrar e repete a cada 3 segundos, porque o telão pode estar se reconectando. Depois de 12, devolve a ficha com um aviso. */
+let insiste;
+function entra() {
+  const pede = () => rede.envia({ t: 'join', id: P.id, n: P.n, e: P.e });
+  pedindo = Date.now(); falhou = false; clearInterval(insiste); pede();
+  insiste = setInterval(() => {
+    if (!eu() && Date.now() - pedindo < 11500) return pede();
+    clearInterval(insiste); falhou = !eu(); pedindo = 0; pinta();
+  }, 3000);
+  pinta();
+}
+/** Com o teclado aberto, rola só o bastante para o botão de enviar aparecer, sem esconder o campo. */
+function mostraBotao() {
+  const v = window.visualViewport, c = document.activeElement, b = c?.matches('input') && c.closest('form')?.querySelector('button:not([type])');
+  if (!v || !b) return;
+  const desce = Math.min(b.getBoundingClientRect().bottom + 14 - v.offsetTop - v.height, c.getBoundingClientRect().top - v.offsetTop - 34);
+  if (desce > 0) scrollBy({ top: desce, behavior: 'smooth' });
+}
+window.visualViewport?.addEventListener('resize', mostraBotao);
+document.addEventListener('focusin', () => setTimeout(mostraBotao, 350));
 document.addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target.id;
   if (f === 'fs') { const c = limpa($('cod').value); if (c.length === 4) location.href = `/?s=${c}`; else $('cod').focus(); }
-  if (f === 'fn') { P.n = $('nome').value.trim(); if (!P.n) return $('nome').focus(); salva(); pedindo = Date.now(); rede.envia({ t: 'join', id: P.id, n: P.n, e: P.e }); setTimeout(pinta, 4100); navigator.wakeLock?.request('screen').catch(() => {}); pinta(); }
+  if (f === 'fn') { P.n = $('nome').value.trim(); if (!P.n) return $('nome').focus(); salva(); document.activeElement?.blur(); scrollTo(0, 0); navigator.wakeLock?.request('screen').catch(() => {}); entra(); }
   if (f === 'fst') telas.stop.proximo();
   novas.formularios[f]?.();
   if (f === 'fg') { const g = $('gue').value.trim(); if (!g) return; $('gue').value = ''; aviso('Enviado…'); rede.envia({ t: 'gue', id: P.id, k: S.g.k, g }); }
@@ -370,6 +395,6 @@ if (sala) {
   setInterval(() => {
     if (caiu || document.hidden) return;
     if (ultimo && Date.now() - ultimo > 13000) semTelao();
-    if (!ultimo && performance.now() > 9000) aviso('Não encontrei essa sala. Confira o código e se o telão está aberto.');
+    if (!ultimo && !sumida && performance.now() > 9000) { sumida = true; pinta(); }
   }, 2000);
 }
